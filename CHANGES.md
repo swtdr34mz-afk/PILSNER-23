@@ -4,6 +4,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.1
+- The light now falls on the panel: a broad pool from the upper left, darker towards the lower right, the lamp's reflection in the enamel
+- New knobs as on the original: a black knurled skirt, a white cap, the white pointer down to the edge
+- New patch pins: ribbed stainless steel, standing up out of the panel, each with its long shadow
+- New cables: thin glossy wires, alligator clips in soft tapered PVC boots with steel jaws, soft shadows
+
 ## 0.2.0
 New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
 

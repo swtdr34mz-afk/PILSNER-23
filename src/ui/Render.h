@@ -69,7 +69,7 @@ void drawDust(juce::Graphics &, juce::Rectangle<float> area, int n, uint32_t see
 juce::Image renderGlass(float w, float h, float sc, uint32_t seed);
 
 /* A knob at its angle (radians, 0 = up): the image is (d + 2 * shadowMargin(d)) units square, its centre the knob's */
-enum KnobStyle { KS_WHITE, KS_BLACK_POINTER, KS_ENCODER, KS_WHITE_ROUND };
+enum KnobStyle { KS_WHITE, KS_BLACK_POINTER, KS_ENCODER, KS_WHITE_ROUND, KS_SKIRT_WHITE_CAP };
 juce::Image renderKnob(float d, KnobStyle style, uint32_t seed, float sc, float angle);
 /* a rectangular rubber button (w x h units, its margin around it: shadowMargin(h)); lit: its colour through it */
 juce::Image renderRectButton(float w, float h, uint32_t seed, float sc, juce::Colour lit, float litAmount, bool dark);

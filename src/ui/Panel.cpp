@@ -47,7 +47,7 @@ constexpr float FIELD_Y1 = 478.0f;                       /* the controls' field 
 constexpr float PATCH_Y0 = 500.0f, PATCH_Y1 = 842.0f;    /* the patch field (black) */
 constexpr float R1 = 112.0f, R2 = 188.0f, SHAPER_Y = 226.0f, R3 = 284.0f, R4 = 362.0f, PAD_Y = 426.0f, STRIP_Y = 463.0f;
 constexpr float IN_Y = 590.0f, OUT_Y = 704.0f, OUT2_Y = 796.0f;
-constexpr float KD = 40.0f, KD_LEVEL = 46.0f, POST_D = 24.0f;
+constexpr float KD = 40.0f, KD_LEVEL = 46.0f, POST_D = 30.0f;
 
 struct Sec {
     const char *name;
@@ -785,70 +785,118 @@ struct Panel::Cables : juce::Component
         ta = c1 - a;
         tb = c2 - b;
     }
-    /* the clip at p, its jaws biting into the post, its boot along dir (away from the post) */
+    /* the clip at p: its steel jaws biting into the pin, its soft PVC boot (a long tapered bottle, as on the
+     * original's cables) lying along dir, away from the pin, the cable coming out of its narrow end */
     static void clip(juce::Graphics &g, juce::Point<float> p, juce::Point<float> dir, juce::Colour col)
     {
         float ang = std::atan2(dir.y, dir.x);
-        auto tf = juce::AffineTransform::rotation(ang).translated(p);
         juce::Graphics::ScopedSaveState s(g);
-        g.addTransform(tf);
-        /* the shadow */
-        g.setColour(juce::Colours::black.withAlpha(0.35f));
-        g.fillRoundedRectangle(juce::Rectangle<float>(0.0f, -4.0f, 30.0f, 10.0f).translated(2.0f, 3.5f), 4.0f);
-        /* the boot: soft PVC in the cable's colour */
-        juce::Rectangle<float> boot(10.0f, -5.0f, 20.0f, 10.0f);
-        g.setGradientFill(juce::ColourGradient(col.brighter(0.35f), 0.0f, -5.0f, col.darker(0.55f), 0.0f, 5.0f, false));
-        g.fillRoundedRectangle(boot, 4.5f);
-        g.setColour(juce::Colours::white.withAlpha(0.22f));
-        g.drawLine(13.0f, -3.4f, 27.0f, -3.4f, 1.0f);
-        for (int i = 0; i < 3; ++i) {
-            g.setColour(col.darker(0.6f).withAlpha(0.6f));
-            g.drawLine(15.0f + 4.0f * (float)i, -4.6f, 15.0f + 4.0f * (float)i, 4.6f, 0.6f);
+        g.addTransform(juce::AffineTransform::scale(1.25f).rotated(ang).translated(p));
+        /* the boot's outline: wide at the jaws, rounded shoulders, tapering to the cable */
+        juce::Path boot;
+        boot.startNewSubPath(3.0f, -5.4f);
+        boot.cubicTo(10.0f, -6.6f, 17.0f, -6.0f, 22.0f, -3.6f);
+        boot.cubicTo(26.0f, -2.2f, 30.0f, -1.9f, 33.0f, -1.7f);
+        boot.lineTo(33.0f, 1.7f);
+        boot.cubicTo(30.0f, 1.9f, 26.0f, 2.2f, 22.0f, 3.6f);
+        boot.cubicTo(17.0f, 6.0f, 10.0f, 6.6f, 3.0f, 5.4f);
+        boot.cubicTo(1.2f, 4.6f, 1.2f, -4.6f, 3.0f, -5.4f);
+        boot.closeSubPath();
+        /* its shadow, soft, towards the lower right */
+        /* (the world's offset, in the clip's own frame) */
+        const float ox = 3.5f, oy = 6.0f, co = std::cos(ang), so = std::sin(ang);
+        auto down = juce::AffineTransform::translation(ox * co + oy * so, -ox * so + oy * co);
+        for (int i = 0; i < 4; ++i) {
+            g.setColour(juce::Colours::black.withAlpha(0.09f));
+            g.strokePath(boot, juce::PathStrokeType(1.0f + 2.2f * (float)i), down);
         }
-        /* the jaws: nickel-plated steel, teeth at the tip, the spring's coil */
-        juce::Path jaw;
-        jaw.startNewSubPath(-2.0f, -2.2f);
-        for (int i = 0; i < 4; ++i)
-            jaw.lineTo(-1.0f + 2.2f * (float)i, i % 2 ? -2.2f : -3.0f);
-        jaw.lineTo(11.0f, -4.4f);
-        jaw.lineTo(11.0f, 4.4f);
-        for (int i = 3; i >= 0; --i)
-            jaw.lineTo(-1.0f + 2.2f * (float)i, i % 2 ? 2.2f : 3.0f);
-        jaw.lineTo(-2.0f, 2.2f);
-        jaw.closeSubPath();
-        g.setGradientFill(juce::ColourGradient(juce::Colour(0xffe8e6e0), 0.0f, -4.0f, juce::Colour(0xff55534e), 0.0f, 4.0f, false));
-        g.fillPath(jaw);
-        g.setColour(juce::Colour(0xff2a2926));
-        g.strokePath(jaw, juce::PathStrokeType(0.5f));
-        g.setColour(juce::Colour(0xff8a8780));
-        g.drawLine(-1.5f, 0.0f, 10.0f, 0.0f, 0.6f);
-        g.setColour(juce::Colour(0xff3a3834));
-        g.fillEllipse(5.2f, -1.6f, 3.2f, 3.2f);
-        g.setColour(juce::Colours::white.withAlpha(0.5f));
-        g.fillEllipse(5.8f, -1.2f, 1.2f, 1.0f);
+        g.setColour(juce::Colours::black.withAlpha(0.18f));
+        g.fillPath(boot, down);
+        /* the jaws, out of the boot's wide end: two steel blades with teeth, gripping the pin */
+        for (int side = -1; side <= 1; side += 2) {
+            juce::Path jaw;
+            float sy = (float)side;
+            jaw.startNewSubPath(4.0f, 3.2f * sy);
+            jaw.lineTo(-3.2f, 1.9f * sy);
+            for (int t = 0; t < 4; ++t)
+                jaw.lineTo(-3.2f + 1.5f * (float)t + 0.75f, (t % 2 ? 1.9f : 1.1f) * sy);
+            jaw.lineTo(4.0f, 0.9f * sy);
+            jaw.closeSubPath();
+            g.setGradientFill(juce::ColourGradient(juce::Colour(0xfff2f1ee), -2.0f, -3.0f, juce::Colour(0xff5c5a55), 3.0f, 3.0f, false));
+            g.fillPath(jaw);
+            g.setColour(juce::Colour(0xff26241f));
+            g.strokePath(jaw, juce::PathStrokeType(0.35f));
+        }
+        /* the boot: its colour, shaded as a cylinder across (the light from the upper left), a long glossy streak,
+         * a softer one from the lamp, the moulding's seam */
+        {
+            juce::ColourGradient cg(col.darker(0.9f), 0.0f, -6.6f, col.darker(1.1f), 0.0f, 6.6f, false);
+            cg.addColour(0.16, col.brighter(0.25f));
+            cg.addColour(0.30, col);
+            cg.addColour(0.62, col.darker(0.35f));
+            cg.addColour(0.82, col.darker(0.75f));
+            g.setGradientFill(cg);
+            g.fillPath(boot);
+        }
+        {
+            juce::Path streak;
+            streak.startNewSubPath(5.0f, -3.6f);
+            streak.cubicTo(11.0f, -4.6f, 17.0f, -4.1f, 21.0f, -2.5f);
+            g.setColour(juce::Colours::white.withAlpha(col.getPerceivedBrightness() > 0.75f ? 0.75f : 0.55f));
+            g.strokePath(streak, juce::PathStrokeType(1.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            juce::Path streak2;
+            streak2.startNewSubPath(23.0f, -1.6f);
+            streak2.lineTo(31.0f, -1.0f);
+            g.setColour(juce::Colours::white.withAlpha(0.3f));
+            g.strokePath(streak2, juce::PathStrokeType(0.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            juce::Path lamp;
+            lamp.startNewSubPath(8.0f, 3.2f);
+            lamp.cubicTo(12.0f, 3.9f, 16.0f, 3.6f, 19.0f, 2.6f);
+            g.setColour(juce::Colours::white.withAlpha(0.14f));
+            g.strokePath(lamp, juce::PathStrokeType(0.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour(col.darker(1.2f).withAlpha(0.7f));
+        g.strokePath(boot, juce::PathStrokeType(0.45f));
+        /* (the opening at its wide end: dark, the jaws go in there) */
+        g.setColour(juce::Colours::black.withAlpha(0.55f));
+        g.fillEllipse(1.6f, -3.6f, 2.6f, 7.2f);
     }
     static void cable(juce::Graphics &g, juce::Point<float> a, juce::Point<float> b, juce::Colour col)
     {
         juce::Path p;
         juce::Point<float> ta, tb;
         path(p, a, b, ta, tb);
-        /* the shadow, then the cable: its body, a darker edge, the light along its top */
-        g.setColour(juce::Colours::black.withAlpha(0.28f));
-        g.strokePath(p, juce::PathStrokeType(5.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
-                     juce::AffineTransform::translation(3.0f, 7.0f));
-        g.setColour(col.darker(0.6f));
-        g.strokePath(p, juce::PathStrokeType(5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour(col);
-        g.strokePath(p, juce::PathStrokeType(3.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour(juce::Colours::white.withAlpha(col.getPerceivedBrightness() > 0.7f ? 0.5f : 0.3f));
-        g.strokePath(p, juce::PathStrokeType(1.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
-                     juce::AffineTransform::translation(-0.6f, -1.0f));
         auto norm = [](juce::Point<float> v) {
             float l = v.getDistanceFromOrigin();
             return l > 0.01f ? v / l : juce::Point<float>(0.0f, 1.0f);
         };
-        clip(g, a, norm(ta), col);
-        clip(g, b, norm(tb), col);
+        /* the cable leaves the boot's narrow end: its path starts 33 units out along each clip */
+        juce::Point<float> na = norm(ta), nb = norm(tb);
+        juce::Path wire;
+        juce::Point<float> a2 = a + na * 40.0f, b2 = b + nb * 40.0f;
+        float d = a2.getDistanceFrom(b2);
+        float sag = juce::jmin(70.0f, 8.0f + d * 0.1f);
+        wire.startNewSubPath(a2);
+        wire.cubicTo(a2 + na * (12.0f + d * 0.15f) + juce::Point<float>(0.0f, sag), b2 + nb * (12.0f + d * 0.15f) + juce::Point<float>(0.0f, sag), b2);
+        /* the shadow: soft, several strokes, towards the lower right (it hangs a little above the panel) */
+        for (int i = 0; i < 4; ++i) {
+            g.setColour(juce::Colours::black.withAlpha(0.07f));
+            g.strokePath(wire, juce::PathStrokeType(3.0f + 2.4f * (float)i, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                         juce::AffineTransform::translation(5.0f, 10.0f));
+        }
+        clip(g, a, na, col);
+        clip(g, b, nb, col);
+        /* the wire: thin PVC, glossy */
+        g.setColour(col.darker(0.9f));
+        g.strokePath(wire, juce::PathStrokeType(4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(col);
+        g.strokePath(wire, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(col.brighter(0.3f));
+        g.strokePath(wire, juce::PathStrokeType(1.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                     juce::AffineTransform::translation(-0.4f, -0.6f));
+        g.setColour(juce::Colours::white.withAlpha(col.getPerceivedBrightness() > 0.7f ? 0.7f : 0.45f));
+        g.strokePath(wire, juce::PathStrokeType(0.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
+                     juce::AffineTransform::translation(-0.6f, -0.9f));
     }
     void paint(juce::Graphics &g) override
     {
@@ -906,11 +954,11 @@ void Panel::build()
             knobs.push_back(add<Knob>(prm, c.x, c.y, 54.0f, dfui::KS_ENCODER, seed));
             break;
         case C_STEPPED:
-            knobs.push_back(add<Knob>(prm, c.x, c.y, KD, dfui::KS_BLACK_POINTER, seed, PARAMS[c.param].steps));
+            knobs.push_back(add<Knob>(prm, c.x, c.y, KD, dfui::KS_SKIRT_WHITE_CAP, seed, PARAMS[c.param].steps));
             break;
         case C_KNOB:
         default:
-            knobs.push_back(add<Knob>(prm, c.x, c.y, KD, dfui::KS_BLACK_POINTER, seed));
+            knobs.push_back(add<Knob>(prm, c.x, c.y, KD, dfui::KS_SKIRT_WHITE_CAP, seed));
             break;
         }
     }
@@ -1225,7 +1273,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         g.drawLine(L0 + 4.0f, PATCH_Y0 + 36.0f, L1 - 4.0f, PATCH_Y0 + 36.0f, 0.9f);
         for (const auto &pt : posts()) {
             juce::String nm = postName(pt.output, pt.index);
-            float ty = pt.y + 27.0f;
+            float ty = pt.y + 31.0f;
             if (pt.output) {
                 g.setFont(font(10.5f, true));
                 float tw = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), nm) + 10.0f;
