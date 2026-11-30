@@ -989,6 +989,17 @@ Panel::Jack *Panel::jackOf(bool output, int index) const
     return nullptr;
 }
 
+juce::Point<float> Panel::jackCentre(bool output, int index) const
+{
+    auto *j = jackOf(output, index);
+    return j != nullptr ? j->centre : juce::Point<float>();
+}
+
+juce::Point<float> Panel::padCentre(int ch) const
+{
+    return ch >= 0 && ch < (int)pads.size() ? pads[(size_t)ch]->getBounds().toFloat().getCentre() : juce::Point<float>();
+}
+
 namespace
 {
 Panel::Jack *dragFrom = nullptr;

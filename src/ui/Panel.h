@@ -47,6 +47,9 @@ public:
     void endDrag(juce::Point<float> at);
     void unplug(Jack *j);
     void jackMenu(Jack *j);
+    /* (for the film tool: where a post and a pad are, in panel units) */
+    juce::Point<float> jackCentre(bool output, int index) const;
+    juce::Point<float> padCentre(int ch) const;
     PilsnerProcessor &proc;
 
     /* (for the snapshot tool: the geometry checks) */
