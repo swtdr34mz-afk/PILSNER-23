@@ -6,6 +6,7 @@
  * shows under the mouse) brings it up as large as the window allows, sharp and playable; the X, ESC or a click beside
  * it goes back. */
 #pragma once
+#include "TipsText.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
@@ -58,4 +59,8 @@ private:
     plui::Panel panel;
     std::unique_ptr<szoom::Driver> zoom;
     bool sized = false;
+private:
+    /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
+    swtd::Tips tips { this, "pilsner-23", kTips };
+    swtd::HelpButton help { "pilsner-23" };
 };

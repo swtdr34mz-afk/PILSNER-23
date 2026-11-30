@@ -22,6 +22,8 @@ namespace plui
 class Panel : public juce::Component, private juce::Timer
 {
 public:
+    /* the parameter (or the label) of the control c (tooltips: SwtdHelp.h) */
+    static juce::AudioProcessorParameter *tipParam(juce::Component &c, juce::String &label);
     static constexpr int W = 1600, H = 900;
     explicit Panel(PilsnerProcessor &);
     ~Panel() override;

@@ -174,6 +174,14 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     };
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    addAndMakeVisible(help);
+    help.place(0.88f, 0.023f, 0.016f);
+    tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
+        juce::ignoreUnused(c, pt);
+        swtd::Found f;
+        juce::String l; f.param = plui::Panel::tipParam(c, l); f.label = l;
+        return f;
+    });
 }
 
 PilsnerEditor::~PilsnerEditor()
@@ -184,6 +192,7 @@ PilsnerEditor::~PilsnerEditor()
 
 void PilsnerEditor::resized()
 {
+    help.place(0.88f, 0.023f, 0.016f);
     float s = (float)getWidth() / (float)plui::Panel::W;
     int barH = (int)std::lround(plui::Bar::H * s);
     bar.setTransform(juce::AffineTransform::scale(s));
