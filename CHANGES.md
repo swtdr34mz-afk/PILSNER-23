@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.0
+New: TOOLTIPS. Hold the mouse over any knob, fader or button: its name and one line on what it does (the same words as in the new manual). New: the ? button: it opens the manual, and switches the tooltips off and on again (for all swtdr34mz plugins at once).
+
 ## 0.1.1
 - Resizing the window and the section zoom are smooth now: while the window moves, the panel's pictures are only stretched, and they are made sharp again the moment it rests - using all of the computer's cores (before, every frame of a resize redrew the whole panel pixel by pixel and the window stuttered)
 - Closing FL Studio (or any host) with PILSNER-23 loaded no longer hangs: the fonts are let go when the last window closes, not when the host unloads the plugin

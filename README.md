@@ -55,6 +55,8 @@ output into any number of inputs, any number of cables into an input (they add u
 Pulling a cable's end off an input takes it away (or to another input). Double-click a post: everything on it is
 unplugged; right-click: its cables, one by one. UNPLUG ALL clears the field.
 
+- **Tooltips:** hold the mouse over a control: its name and one line on what it does. The **?** opens the manual and switches the tooltips off and on (for all swtdr34mz plugins).
+
 **WIRRWARR** is a shift register (8 or 16 bits) that repeats its pattern - and with CHAOS turned up, forgets a bit
 of it now and then. **LFO**: triangle, square or random steps, 0.05 ... 40 Hz.
 

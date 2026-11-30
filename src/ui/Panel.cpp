@@ -1392,4 +1392,12 @@ std::vector<juce::String> Panel::overlaps() const
                 out.push_back("label " + name(labels[i]) + " / label " + name(labels[k]));
     return out;
 }
+
+juce::AudioProcessorParameter *Panel::tipParam(juce::Component &c, juce::String &label)
+{
+    if (auto *k = dynamic_cast<Knob *>(&c)) return k->param;
+    if (auto *s = dynamic_cast<Switch *>(&c)) return s->param;
+    return nullptr;
+}
+
 } // namespace plui
