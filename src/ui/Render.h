@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
+/* The panel's parts rendered pixel by pixel, as light falls on their materials: a broad key light from the upper left,
+ * and a lamp off to the upper right whose reflection only shows here and there (on the satin paint where it is
+ * smooth enough, on the glossy display, on the rubber). The case's off-white paint (a fine orange-peel, a little
+ * grime in its corners and where hands go), white heptagonal plastic knobs, black knurled encoders, rubber buttons
+ * (lit through), backlit pads. And what years of use leave: fingerprints in the paint and on the glass, dust, fine
+ * scratches, no two knobs quite alike. Every imperfection comes from a seed: the same each time the panel opens. */
+#pragma once
+#include <juce_graphics/juce_graphics.h>
+#include <vector>
+
+namespace dfui
+{
+float jitter(uint32_t seed, int k);
+float shadowMargin(float d);
+constexpr float WOOD = 26.0f;   /* the wooden cheeks' width, in panel units */
+
+/* the panel's face (w x h units) into an RGB image of w*sc x h*sc; hot: where hands go */
+/* the coat's colours: the base (the frame) and the fields painted over it (panel units, linear RGB 0..1) */
+struct FaceZone {
+    juce::Rectangle<float> r;
+    float c[3];
+};
+struct FaceZones {
+    float base[3] = {0.7f, 0.47f, 0.1f};
+    std::vector<FaceZone> zones;
+};
+FaceZones &faceZones();
+/* area: the part of it to make (empty: all of it) */
+juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point<float>> &hot, juce::Rectangle<float> area = {});
+/* grease on the light paint: a faint darker haze, its sheen where the lamp catches it */
+void addFingerprints(juce::Image &img, float sc, const std::vector<juce::Point<float>> &where, uint32_t seed, juce::Point<float> origin = {});
+void drawScratches(juce::Graphics &, juce::Rectangle<float> area, int n, uint32_t seed, bool onLight);
+void drawDust(juce::Graphics &, juce::Rectangle<float> area, int n, uint32_t seed, float sc);
+/* the glass of the display: the lamp's reflection, a smudge */
+juce::Image renderGlass(float w, float h, float sc, uint32_t seed);
+
+/* A knob at its angle (radians, 0 = up): the image is (d + 2 * shadowMargin(d)) units square, its centre the knob's */
+enum KnobStyle { KS_WHITE, KS_BLACK_POINTER, KS_ENCODER, KS_WHITE_ROUND };
+juce::Image renderKnob(float d, KnobStyle style, uint32_t seed, float sc, float angle);
+/* a rectangular rubber button (w x h units, its margin around it: shadowMargin(h)); lit: its colour through it */
+juce::Image renderRectButton(float w, float h, uint32_t seed, float sc, juce::Colour lit, float litAmount, bool dark);
+/* a round rubber button (d units), ring: a printed ring around it (transparent: none) */
+juce::Image renderRoundButton(float d, uint32_t seed, float sc, juce::Colour ring, juce::Colour lit, float litAmount, bool dark);
+/* a toggle switch, traced (40 x 54 units, its centre the switch's): position of positions (0 the lever up), one of
+ * three variants (the nut turned, the lever a hair off), the panel's colour under it (its reflection) */
+juce::Image renderToggle(float sc, int position, int positions, int variant, juce::Colour panelUnder);
+/* a mechanical key's cap (w x h units; its margin: shadowMargin(h)): black or light grey plastic, dished */
+juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool dark, float pressed);
+/* a pad: black rubber over a white backlight, glow 0..1 (lit while it plays) */
+juce::Image renderPad(float w, float h, uint32_t seed, float sc, float glow);
+/* a binding post seen from above (its picture (d + 2 * shadowMargin(d)) units square): its hex nut, its knurled cap,
+ * the hole a clip bites into; brass (an input) or nickel (an output) */
+juce::Image renderPost(float d, uint32_t seed, float sc, bool nickel);
+} // namespace dfui

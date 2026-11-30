@@ -1,0 +1,485 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+using namespace pl;
+
+namespace
+{
+juce::String textOf(int p, float v)
+{
+    char b[32];
+    paramText(p, v, b, (int)sizeof b);
+    return b;
+}
+} // namespace
+
+/* ----------------------------------------------------------------------------- the state as text */
+juce::String patchToString(const Patch &p)
+{
+    juce::StringArray a;
+    for (int i = 0; i < p.n; ++i)
+        a.add(juce::String(p.c[i].src) + ">" + juce::String(p.c[i].dst) + ":" + juce::String(p.c[i].colour));
+    return a.joinIntoString(",");
+}
+
+Patch patchFromString(const juce::String &s)
+{
+    Patch p;
+    juce::StringArray a;
+    a.addTokens(s, ",", "");
+    a.removeEmptyStrings();
+    for (auto &t : a) {
+        int src = t.upToFirstOccurrenceOf(">", false, false).getIntValue();
+        int dst = t.fromFirstOccurrenceOf(">", false, false).upToFirstOccurrenceOf(":", false, false).getIntValue();
+        int col = t.fromFirstOccurrenceOf(":", false, false).getIntValue();
+        p.add(src, dst, juce::jlimit(0, 7, col));
+    }
+    return p;
+}
+
+juce::String loopToString(const Loop &l)
+{
+    juce::StringArray a;
+    for (int i = 0; i < l.n; ++i)
+        a.add(juce::String(l.pos[i], 4) + "@" + juce::String(l.vel[i], 3));
+    return a.joinIntoString(",");
+}
+
+Loop loopFromString(const juce::String &s)
+{
+    Loop l;
+    juce::StringArray a;
+    a.addTokens(s, ",", "");
+    a.removeEmptyStrings();
+    for (auto &t : a) {
+        float p = t.upToFirstOccurrenceOf("@", false, false).getFloatValue();
+        float v = t.fromFirstOccurrenceOf("@", false, false).getFloatValue();
+        if (p >= 0.0f && p < 16.0f)
+            l.add(p, juce::jlimit(0.05f, 1.0f, v));
+    }
+    return l;
+}
+
+/* ----------------------------------------------------------------------------- the parameters */
+juce::AudioProcessorValueTreeState::ParameterLayout PilsnerProcessor::createLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    for (int p = 0; p < NPARAM; ++p) {
+        const ParamDef &d = PARAMS[p];
+        juce::ParameterID id{d.id, 1};
+        switch (d.kind) {
+        case K_ONOFF:
+            layout.add(std::make_unique<juce::AudioParameterBool>(id, d.name, d.def >= 0.5f));
+            break;
+        case K_CHOICE:
+        case K_LEN: {
+            juce::StringArray c;
+            for (int i = 0; i < d.steps; ++i)
+                c.add(d.kind == K_LEN ? juce::String(d.choices[i]) + " beats" : juce::String(d.choices[i]));
+            layout.add(std::make_unique<juce::AudioParameterChoice>(id, d.name, c, stepOf(p, d.def)));
+            break;
+        }
+        default:
+            layout.add(std::make_unique<juce::AudioParameterFloat>(id, d.name, juce::NormalisableRange<float>(0.0f, 1.0f), d.def,
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([p](float v, int) { return textOf(p, v); })));
+            break;
+        }
+    }
+    return layout;
+}
+
+PilsnerProcessor::PilsnerProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts(*this, nullptr, "PILSNER23", createLayout()), engine(std::make_unique<Engine>())
+{
+    for (int p = 0; p < NPARAM; ++p)
+        params[p] = apvts.getParameter(PARAMS[p].id);
+    for (int c = 0; c < NCH; ++c) {
+        rec[c].store(false);
+        envNow[c].store(0.0f);
+        loopPhase[c].store(-1.0f);
+        padFlash[c].store(0);
+    }
+    for (auto &s : srcNow)
+        s.store(0.0f);
+    engine->prepare(48000.0f);
+    loadUserPresets();
+    /* the first preset: its cables and loops (its knobs are the parameters' defaults' starting point) */
+    const Preset &f = factoryPresets()[0];
+    std::vector<float> v((size_t)NPARAM);
+    presetValues(f, v.data());
+    Patch p;
+    for (auto &c : f.cables)
+        p.add(c[0], c[1], c[2]);
+    Loop l[NCH];
+    for (int c = 0; c < NCH && c < (int)f.loops.size(); ++c)
+        for (auto &h : f.loops[(size_t)c])
+            l[c].add(h.first, h.second);
+    applyPreset(v, p, l);
+    presetLoaded = v;
+}
+
+/* ----------------------------------------------------------------------------- the presets */
+int PilsnerProcessor::numFactory() const { return (int)factoryPresets().size(); }
+int PilsnerProcessor::getNumPrograms() { return numFactory() + (int)userPresets.size(); }
+
+std::vector<float> PilsnerProcessor::valuesOf(int index) const
+{
+    std::vector<float> v((size_t)NPARAM);
+    if (index < numFactory())
+        presetValues(factoryPresets()[(size_t)juce::jmax(0, index)], v.data());
+    else
+        v = userPresets[(size_t)(index - numFactory())].v;
+    v.resize((size_t)NPARAM, 0.0f);
+    return v;
+}
+
+void PilsnerProcessor::applyPreset(const std::vector<float> &v, const Patch &p, const Loop *loops)
+{
+    for (int i = 0; i < NPARAM; ++i)
+        if (params[i] != nullptr && std::fabs(params[i]->getValue() - v[(size_t)i]) > 1e-6f)
+            params[i]->setValueNotifyingHost(v[(size_t)i]);
+    const juce::SpinLock::ScopedLockType l(lock);
+    patchUi = p;
+    patchVersion.fetch_add(1);
+    for (int c = 0; c < NCH; ++c)
+        engine->loops[c] = loops[c];
+}
+
+void PilsnerProcessor::setCurrentProgram(int index)
+{
+    if (index < 0 || index >= getNumPrograms())
+        return;
+    currentPreset = index;
+    auto v = valuesOf(index);
+    /* (the tempo stays as it is: a preset is a sound, the song's tempo is the song's) */
+    if (params[P_TEMPO] != nullptr)
+        v[(size_t)P_TEMPO] = params[P_TEMPO]->getValue();
+    Patch p;
+    Loop l[NCH];
+    if (index < numFactory()) {
+        const Preset &f = factoryPresets()[(size_t)index];
+        for (auto &c : f.cables)
+            p.add(c[0], c[1], c[2]);
+        for (int c = 0; c < NCH && c < (int)f.loops.size(); ++c)
+            for (auto &h : f.loops[(size_t)c])
+                l[c].add(h.first, h.second);
+    } else {
+        const UserPreset &u = userPresets[(size_t)(index - numFactory())];
+        p = u.patch;
+        for (int c = 0; c < NCH; ++c)
+            l[c] = u.loops[c];
+    }
+    applyPreset(v, p, l);
+    presetLoaded = v;
+}
+
+const juce::String PilsnerProcessor::getProgramName(int index)
+{
+    if (index >= 0 && index < numFactory())
+        return factoryPresets()[(size_t)index].name;
+    if (index >= numFactory() && index - numFactory() < (int)userPresets.size())
+        return userPresets[(size_t)(index - numFactory())].name;
+    return {};
+}
+
+bool PilsnerProcessor::presetEdited()
+{
+    if ((int)presetLoaded.size() != NPARAM)
+        return false;
+    for (int p = 0; p < NPARAM; ++p)
+        if (p != P_TEMPO && std::fabs(params[p]->getValue() - presetLoaded[(size_t)p]) > 0.002f)
+            return true;
+    return false;
+}
+
+juce::File PilsnerProcessor::presetFolder()
+{
+    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("PILSNER-23").getChildFile("Presets");
+}
+
+void PilsnerProcessor::loadUserPresets()
+{
+    userPresets.clear();
+    auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.pilsner");
+    files.sort();
+    for (auto &f : files) {
+        std::unique_ptr<juce::XmlElement> x(juce::XmlDocument::parse(f));
+        if (!x || !x->hasTagName("PILSNER23_PRESET"))
+            continue;
+        UserPreset u;
+        u.name = x->getStringAttribute("name", f.getFileNameWithoutExtension());
+        u.v.resize((size_t)NPARAM);
+        for (int p = 0; p < NPARAM; ++p)
+            u.v[(size_t)p] = (float)juce::jlimit(0.0, 1.0, x->getDoubleAttribute(PARAMS[p].id, PARAMS[p].def));
+        u.patch = patchFromString(x->getStringAttribute("cables"));
+        for (int c = 0; c < NCH; ++c)
+            u.loops[c] = loopFromString(x->getStringAttribute("loop" + juce::String(c + 1)));
+        userPresets.push_back(std::move(u));
+    }
+}
+
+int PilsnerProcessor::savePreset(const juce::String &name)
+{
+    auto n = name.trim().isEmpty() ? juce::String("MY PRESET") : name.trim().substring(0, 24);
+    juce::XmlElement x("PILSNER23_PRESET");
+    x.setAttribute("name", n);
+    for (int p = 0; p < NPARAM; ++p)
+        x.setAttribute(PARAMS[p].id, (double)params[p]->getValue());
+    x.setAttribute("cables", patchToString(patchCopy()));
+    for (int c = 0; c < NCH; ++c)
+        x.setAttribute("loop" + juce::String(c + 1), loopToString(loopCopy(c)));
+    auto dir = presetFolder();
+    if (!dir.createDirectory())
+        return -1;
+    auto f = dir.getChildFile(juce::File::createLegalFileName(n) + ".pilsner");
+    if (!x.writeTo(f))
+        return -1;
+    loadUserPresets();
+    for (int i = 0; i < (int)userPresets.size(); ++i)
+        if (userPresets[(size_t)i].name == n) {
+            currentPreset = numFactory() + i;
+            presetLoaded = userPresets[(size_t)i].v;
+            updateHostDisplay(ChangeDetails().withProgramChanged(true));
+            return numFactory() + i;
+        }
+    return -1;
+}
+
+/* ----------------------------------------------------------------------------- the patch, the loops */
+Patch PilsnerProcessor::patchCopy() const
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    return patchUi;
+}
+
+bool PilsnerProcessor::addCable(int src, int dst)
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    if (!patchUi.add(src, dst, nextColour))
+        return false;
+    nextColour = (nextColour + 1) % 8;
+    patchVersion.fetch_add(1);
+    return true;
+}
+
+void PilsnerProcessor::removeCable(int index)
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    patchUi.removeAt(index);
+    patchVersion.fetch_add(1);
+}
+
+void PilsnerProcessor::clearCables()
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    patchUi.clear();
+    patchVersion.fetch_add(1);
+}
+
+Loop PilsnerProcessor::loopCopy(int ch) const
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    return engine->loops[juce::jlimit(0, NCH - 1, ch)];
+}
+
+void PilsnerProcessor::clearLoop(int ch)
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    engine->loops[juce::jlimit(0, NCH - 1, ch)].clear();
+}
+
+void PilsnerProcessor::hit(int ch, float vel)
+{
+    int a, n, b, m;
+    hitFifo.prepareToWrite(1, a, n, b, m);
+    if (n > 0) {
+        hits[(size_t)a] = {ch, vel};
+        hitFifo.finishedWrite(1);
+    }
+}
+
+/* ----------------------------------------------------------------------------- the audio */
+bool PilsnerProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
+{
+    auto o = layouts.getMainOutputChannelSet();
+    return o == juce::AudioChannelSet::stereo() || o == juce::AudioChannelSet::mono();
+}
+
+void PilsnerProcessor::prepareToPlay(double sampleRate, int)
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    Loop keep[NCH];
+    for (int c = 0; c < NCH; ++c)
+        keep[c] = engine->loops[c];
+    engine->prepare((float)sampleRate);
+    for (int c = 0; c < NCH; ++c)
+        engine->loops[c] = keep[c];
+    patchVersionEngine = 0;
+    internalPpq = 0.0;
+}
+
+void PilsnerProcessor::handleMidi(const juce::MidiMessage &m)
+{
+    if (!m.isNoteOn())
+        return;
+    for (int c = 0; c < NCH; ++c)
+        if (m.getNoteNumber() == CH_NOTE[c]) {
+            engine->hit(c, (float)m.getVelocity() / 127.0f);
+            padFlash[c] = juce::Time::getMillisecondCounter() + 90;
+        }
+}
+
+void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffer &midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    Engine &e = *engine;
+    for (int p = 0; p < NPARAM; ++p)
+        e.setParam(p, params[p]->getValue());
+
+    /* the clock: the host's while it plays; else the panel's own (the host's tempo if it has one) */
+    Transport t;
+    double bpm = bpmOf(params[P_TEMPO]->getValue());
+    bool hostPlay = false;
+    double hostPpq = 0.0;
+    if (auto *ph = getPlayHead())
+        if (auto pos = ph->getPosition()) {
+            if (auto b = pos->getBpm())
+                if (wrapperType != wrapperType_Standalone)
+                    bpm = *b;
+            hostPlay = pos->getIsPlaying();
+            if (auto q = pos->getPpqPosition())
+                hostPpq = *q;
+        }
+    if (wrapperType == wrapperType_Standalone)
+        hostPlay = false;
+    if (hostPlay) {
+        t.playing = true;
+        t.ppq = hostPpq;
+        internalPlay.store(false);
+    } else if (internalPlay.load()) {
+        if (!engineWasInternal)
+            internalPpq = 0.0;
+        t.playing = true;
+        t.ppq = internalPpq;
+    }
+    engineWasInternal = !hostPlay && internalPlay.load();
+    t.bpm = juce::jlimit(20.0, 400.0, bpm);
+    hostPlaying.store(hostPlay);
+    bpmNow.store((float)t.bpm);
+
+    float *L = buffer.getWritePointer(0);
+    float *R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    const double spb = t.bpm / 60.0 / getSampleRate();
+    const juce::SpinLock::ScopedTryLockType lk(lock);
+    if (!lk.isLocked()) {
+        /* the panel is changing the patch this instant: this block plays on, without anything new */
+        e.process(L, R, n, t);
+    } else {
+        if (patchVersionEngine != patchVersion.load()) {
+            patchVersionEngine = patchVersion.load();
+            e.setPatch(patchUi);
+        }
+        auto cm = clearMask.exchange(0);
+        for (int c = 0; c < NCH; ++c) {
+            if (cm & (1u << c))
+                e.loops[c].clear();
+            e.rec[c] = rec[c].load();
+        }
+        {
+            int a, cnt, b, m2;
+            hitFifo.prepareToRead(hitFifo.getNumReady(), a, cnt, b, m2);
+            for (int i = 0; i < cnt; ++i)
+                e.hit(hits[(size_t)(a + i)].ch, hits[(size_t)(a + i)].vel);
+            for (int i = 0; i < m2; ++i)
+                e.hit(hits[(size_t)(b + i)].ch, hits[(size_t)(b + i)].vel);
+            hitFifo.finishedRead(cnt + m2);
+        }
+        int at = 0;
+        for (const auto meta : midi) {
+            int pos = juce::jlimit(0, n, meta.samplePosition);
+            if (pos > at) {
+                Transport seg = t;
+                seg.ppq = t.ppq + at * spb;
+                e.process(L + at, R ? R + at : nullptr, pos - at, seg);
+                at = pos;
+            }
+            handleMidi(meta.getMessage());
+        }
+        if (at < n) {
+            Transport seg = t;
+            seg.ppq = t.ppq + at * spb;
+            e.process(L + at, R ? R + at : nullptr, n - at, seg);
+        }
+    }
+    if (t.playing && !hostPlay)
+        internalPpq += n * spb;
+    for (int c = 2; c < buffer.getNumChannels(); ++c)
+        buffer.clear(c, 0, n);
+    for (int c = 0; c < NCH; ++c) {
+        envNow[c].store(e.envNow[c].load());
+        loopPhase[c].store(e.loopPhase[c].load());
+    }
+    for (int s = 0; s < NSRC; ++s)
+        srcNow[s].store(e.srcNow[s].load());
+}
+
+/* ----------------------------------------------------------------------------- the project's state */
+void PilsnerProcessor::getStateInformation(juce::MemoryBlock &destData)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml(state.createXml());
+    xml->setAttribute("cables", patchToString(patchCopy()));
+    for (int c = 0; c < NCH; ++c)
+        xml->setAttribute("loop" + juce::String(c + 1), loopToString(loopCopy(c)));
+    xml->setAttribute("preset", currentPreset.load());
+    xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("uiScaleSet", uiScaleSet.load());
+    copyXmlToBinary(*xml, destData);
+}
+
+void PilsnerProcessor::setStateInformation(const void *data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, sizeInBytes));
+    if (!xml || !xml->hasTagName(apvts.state.getType()))
+        return;
+    Patch p = patchFromString(xml->getStringAttribute("cables"));
+    Loop l[NCH];
+    for (int c = 0; c < NCH; ++c)
+        l[c] = loopFromString(xml->getStringAttribute("loop" + juce::String(c + 1)));
+    for (const char *a : {"cables", "loop1", "loop2", "loop3", "loop4"})
+        xml->removeAttribute(a);
+    if (xml->hasAttribute("uiScale")) {
+        uiScale = (float)xml->getDoubleAttribute("uiScale", 0.7);
+        uiScaleSet = xml->getBoolAttribute("uiScaleSet", false);
+    }
+    xml->removeAttribute("uiScale");
+    xml->removeAttribute("uiScaleSet");
+    int pr = xml->getIntAttribute("preset", 0);
+    xml->removeAttribute("preset");
+    apvts.replaceState(juce::ValueTree::fromXml(*xml));
+    /* every parameter set to the value the project saved (also a switch the host had left between its positions) */
+    for (int i = 0; i < NPARAM; ++i) {
+        auto node = apvts.state.getChildWithProperty("id", juce::String(PARAMS[i].id));
+        if (node.isValid() && node.hasProperty("value")) {
+            float v = params[i]->convertTo0to1((float)(double)node.getProperty("value"));
+            if (std::fabs(params[i]->getValue() - v) > 1e-6f)
+                params[i]->setValueNotifyingHost(v);
+        }
+    }
+    {
+        const juce::SpinLock::ScopedLockType lk(lock);
+        patchUi = p;
+        patchVersion.fetch_add(1);
+        for (int c = 0; c < NCH; ++c)
+            engine->loops[c] = l[c];
+    }
+    currentPreset = juce::jlimit(0, juce::jmax(0, getNumPrograms() - 1), pr);
+    presetLoaded = valuesOf(currentPreset.load());
+    presetLoaded[(size_t)P_TEMPO] = params[P_TEMPO]->getValue();
+}
+
+juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new PilsnerProcessor(); }
