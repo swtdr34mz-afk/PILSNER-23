@@ -13,6 +13,9 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../PluginProcessor.h"
 #include "../SectionZoom.h"
+#include "Render.h"
+#include <map>
+#include <tuple>
 
 namespace plui
 {
@@ -57,8 +60,10 @@ public:
     std::vector<juce::String> overlaps() const;
 
 private:
+    juce::SharedResourcePointer<dfui::Workers> workers;   /* (all cores make the pictures; stopped with the last window) */
     juce::Image bg;
-    float bgScale = 0.0f;
+    float bgScale = 0.0f, lastDensity = 0.0f;
+    bool wasMoving = false;
     std::vector<std::unique_ptr<juce::Component>> parts;
     std::vector<Knob *> knobs;
     std::vector<Switch *> switches;
@@ -85,5 +90,11 @@ private:
     }
 };
 
+/* the fonts (Fira Sans) and the switches' pictures, shared by all open windows */
+struct Shared {
+    Shared();
+    juce::Typeface::Ptr semi, bold;
+    std::map<std::tuple<int, int, int, int>, juce::Image> toggles;
+};
 juce::Font font(float size, bool bold = false);
 } // namespace plui
