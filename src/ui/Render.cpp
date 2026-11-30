@@ -326,7 +326,13 @@ juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point
                 n = norm3({n.x + dx * std::sin(a), n.y + dy * std::sin(a), n.z * std::cos(a)});
             }
             float diff = juce::jmax(0.0f, dot3(n, L));
-            float light = 1.0f - 0.10f * (ux / w) - 0.14f * (uy / h);
+            /* the light falling on it: a broad pool from the window at the upper left, fading towards the lower
+             * right corner; the lamp's own pool at the upper right */
+            float wx = (ux - 0.12f * w) / (0.75f * w), wy = (uy + 0.05f * h) / (1.0f * h);
+            float pool = std::exp(-(wx * wx + wy * wy) * 1.4f);
+            float lpx = (ux - lampX) / (0.22f * w), lpy = (uy - lampY) / (0.35f * h);
+            float lampPool = std::exp(-(lpx * lpx + lpy * lpy));
+            float light = 0.50f + 0.60f * pool + 0.20f * lampPool - 0.05f * (uy / h);
             /* the coat is never even: a slow mottle, sun-faded in patches */
             float mottle = fbm(ux * 0.012f, uy * 0.012f, 404u, 3) - 0.5f;
             float fade = smooth(0.5f, 0.85f, fbm(ux * 0.005f + 3.0f, uy * 0.005f, 99u, 3));
@@ -353,10 +359,10 @@ juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point
             b = bb * km;
             /* the lamp's reflection: a broad soft spot, dulled by the film of dirt, broken up where the coat is rough */
             float lx = (ux - lampX) / (0.30f * w), ly = (uy - lampY) / (0.28f * h);
-            float spot = std::exp(-(lx * lx + ly * ly) * 1.5f);
+            float spot = std::exp(-(lx * lx + ly * ly) * 2.2f);
             float smoothCoat = smooth(0.40f, 0.80f, fbm(ux * 0.012f + 11.0f, uy * 0.012f, 515u, 3));
             float glint = std::pow(juce::jmax(0.0f, dot3(n, HL)), 70.0f);
-            float sheen = spot * (0.015f + 0.02f * smoothCoat + 0.04f * glint * smoothCoat);
+            float sheen = spot * (0.08f + 0.12f * smoothCoat + 0.30f * glint * smoothCoat);
             r += sheen;
             g += sheen * 0.95f;
             b += sheen * 0.8f;
@@ -598,6 +604,15 @@ juce::Image renderKnob(float d, KnobStyle style, uint32_t seed, float sc, float 
                                 r = v + dirt * 0.06f;
                                 g = v * 1.01f + dirt * 0.058f;
                                 b = v * 1.04f + dirt * 0.055f;
+                                if (style == KS_SKIRT_WHITE_CAP && -qy > 0.0f && std::fabs(qx) < 0.05f) {
+                                    /* the pointer: a white line painted down the skirt to its edge */
+                                    float e = smooth(0.05f, 0.03f, std::fabs(qx)) * (1.0f - smooth(0.9f, 0.97f, rho));
+                                    float paint = 1.0f - wear * 0.5f * smooth(0.5f, 0.8f, fbm(qy * 14.0f, qx * 30.0f, ws + 17u, 3));
+                                    float lv = (0.62f + 0.3f * diff) * paint * ao + spec;
+                                    r += (lv - r) * e;
+                                    g += (lv * 0.99f - g) * e;
+                                    b += (lv * 0.96f - b) * e;
+                                }
                             }
                         } else if (white) {
                             /* ---- the white cap: a soft-touch top, dished a little, its faceted sides */
@@ -685,6 +700,35 @@ juce::Image renderKnob(float d, KnobStyle style, uint32_t seed, float sc, float 
                             r = v;
                             g = v * 1.01f;
                             b = v * 1.04f;
+                            if (style == KS_SKIRT_WHITE_CAP) {
+                                /* the white cap: a low satin dome, a dark seam where it sits in the skirt, the pointer a
+                                 * raised white rib with its own small shadow */
+                                V3 nd = norm3({px * 0.35f + tx + gx * 0.04f, py * 0.35f + ty, 1.0f});
+                                if (in < 0.07f) {
+                                    float k = 1.0f - in / 0.07f;
+                                    nd = norm3({nd.x + ct * k * 1.1f, nd.y + st * k * 1.1f, nd.z});
+                                }
+                                float dd = (dot3(nd, L) + 0.35f) / 1.35f;
+                                float sp = (0.12f + 0.25f * worn) * std::pow(juce::jmax(0.0f, dot3(nd, H)), 16.0f + 40.0f * worn)
+                                         + (0.18f + 0.3f * worn) * std::pow(juce::jmax(0.0f, dot3(nd, HL)), 40.0f + 60.0f * worn);
+                                float base = alb * (0.62f + 0.36f * dd) * (1.0f - 0.5f * (1.0f - smooth(0.0f, 0.03f, in)));
+                                r = base + sp;
+                                g = base * 0.99f + sp;
+                                b = base * (0.96f - 0.06f * yel) + sp;
+                                float along = -qy, across = qx;
+                                if (along > 0.08f && std::fabs(across) < 0.075f) {
+                                    float rib = smooth(0.045f, 0.03f, std::fabs(across));
+                                    float side = across < 0.0f ? 1.0f : -1.0f;    /* (lit on its left, shaded on its right) */
+                                    float shade = smooth(0.085f, 0.045f, std::fabs(across)) * (1.0f - rib) * (side < 0.0f ? 0.34f : 0.12f);
+                                    r = r - shade + rib * 0.05f;
+                                    g = g - shade + rib * 0.05f;
+                                    b = b - shade + rib * 0.05f;
+                                }
+                                float grime = wear * 0.12f * smooth(0.55f, 0.85f, fbm(qx * 5.0f, qy * 5.0f, ws + 31u, 3));
+                                r += (0.35f - r) * grime;
+                                g += (0.33f - g) * grime;
+                                b += (0.3f - b) * grime;
+                            }
                             if (style == KS_BLACK_POINTER) {
                                 float along = -qy, across = qx;
                                 if (along > 0.16f && along < edgeR - 0.05f && std::fabs(across) < 0.05f) {
@@ -1276,100 +1320,112 @@ juce::Image renderPad(float w, float h, uint32_t seed, float sc, float glow)
     });
     return img;
 }
-/* ============================================================================== the binding posts === */
+/* ===================================================================================== the pins === */
+/* A patch pin as on the original: a stainless steel pin standing up out of the panel, turned with rings for the clip
+ * to bite into, its top chamfered. Seen from above and a little in front, so its side shows; its shadow falls long
+ * towards the lower right (the window's light) and short to the left (the lamp). The pin's top is the picture's centre
+ * (where the clips bite), its foot below it. */
 juce::Image renderPost(float d, uint32_t seed, float sc, bool nickel)
 {
     const float m = shadowMargin(d), full = d + 2.0f * m;
     const int S = juce::jmax(4, (int)std::ceil(full * sc));
     juce::Image img(juce::Image::ARGB, S, S, true);
-    juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
-    const float c = (float)S * 0.5f, R = d * 0.5f * sc;
+    juce::Graphics g(img);
+    g.addTransform(juce::AffineTransform::scale(sc));
     Rng rnd(seed);
-    const float rot = rnd.range(0.0f, 1.047f);                 /* the nut, turned as it was tightened */
-    const float ex = rnd.range(-0.02f, 0.02f), ey = rnd.range(-0.02f, 0.02f);
-    const float tarnish = rnd.range(0.25f, 0.9f);
-    const float kph = rnd.range(0.0f, 6.28f);
-    const float br = nickel ? 0.70f : 0.80f, bg = nickel ? 0.70f : 0.60f, bb = nickel ? 0.68f : 0.30f;
-    const float tr = nickel ? 0.40f : 0.42f, tg = nickel ? 0.40f : 0.31f, tb = nickel ? 0.38f : 0.15f;
-    const float sector = 1.0471976f;
-    parallelRows(S, [&](int y) {
-        for (int x = 0; x < S; x++) {
-            float ar = 0, ag = 0, ab = 0, sh = 0;
-            int body = 0;
-            for (int sy = 0; sy < 2; sy++)
-                for (int sx = 0; sx < 2; sx++) {
-                    float px = ((float)x + 0.25f + 0.5f * (float)sx - c) / R - ex, py = ((float)y + 0.25f + 0.5f * (float)sy - c) / R - ey;
-                    float rho = std::sqrt(px * px + py * py);
-                    float th = std::atan2(py, px);
-                    /* the nut's outline: a hexagon, its corners turned off round */
-                    float loc = std::fmod(th - rot + sector * 0.5f + 62.83185f, sector) - sector * 0.5f;
-                    float hexR = juce::jmin(0.90f / std::cos(loc), 1.0f);
-                    if (rho > hexR) {
-                        sh += clamp01(dropShadow(px, py, 0.12f, 0.2f, 0.6f, 0.7f) + 0.4f * (1.0f - smooth(hexR, hexR + 0.06f, rho)));
-                        continue;
-                    }
-                    body++;
-                    float ct = std::cos(th), st = std::sin(th);
-                    V3 n{0, 0, 1};
-                    float ao = 1.0f, cavity = 0.0f, rough = 0.5f;
-                    float tar = tarnish * smooth(0.35f, 0.75f, fbm(px * 2.5f + 3.0f, py * 2.5f, seed, 3));
-                    if (rho > 0.64f) {
-                        /* the nut: its flat top, turned rings in it, a chamfer at its outer edge */
-                        float edge = hexR - rho;
-                        float ring = std::sin(rho * 90.0f + kph) * 0.04f;
-                        if (edge < 0.12f) {
-                            /* (the face's outward direction: the middle of its side) */
-                            float t = 1.0f - edge / 0.12f, a = 0.9f * t;
-                            float nx = std::cos(th - loc), ny = std::sin(th - loc);
-                            n = norm3({std::sin(a) * nx, std::sin(a) * ny, std::cos(a)});
-                        } else
-                            n = norm3({ct * ring, st * ring, 1.0f});
-                        ao = 1.0f - 0.45f * (1.0f - smooth(0.64f, 0.72f, rho));     /* the cap's shadow on it */
-                        rough = 0.45f;
-                    } else if (rho > 0.18f) {
-                        /* the cap: a knurled rim, a low dome */
-                        float knurl = smooth(0.46f, 0.52f, rho);
-                        float ridge = std::sin(th * 26.0f + kph);
-                        float dome = 0.55f * rho;
-                        float a = dome + knurl * 0.5f * (rho > 0.6f ? 1.6f : 0.6f);
-                        float tilt = 0.6f * ridge * knurl;
-                        n = norm3({std::sin(a) * ct - tilt * st, std::sin(a) * st + tilt * ct, std::cos(a)});
-                        cavity = knurl * (0.5f - 0.5f * ridge);
-                        ao = 1.0f - 0.35f * cavity;
-                        rough = 0.3f + 0.3f * knurl;
-                    } else {
-                        /* the hole: dark, its lower lip lit */
-                        float lip = smooth(0.12f, 0.18f, rho);
-                        float a = 1.2f * lip;
-                        n = norm3({-std::sin(a) * ct, -std::sin(a) * st, std::cos(a)});
-                        ao = 0.12f + 0.5f * lip;
-                    }
-                    float diff = (dot3(n, L) + 0.25f) / 1.25f;
-                    float e1 = 18.0f + 50.0f * (1.0f - rough), e2 = 40.0f + 80.0f * (1.0f - rough);
-                    float spec = (0.55f - 0.35f * tar) * std::pow(juce::jmax(0.0f, dot3(n, H)), e1)
-                               + (0.9f - 0.5f * tar) * std::pow(juce::jmax(0.0f, dot3(n, HL)), e2);
-                    /* the room in the metal: darker below, the window above */
-                    float env = 0.22f + 0.25f * clamp01(-n.y * 0.8f + 0.4f) + 0.15f * smooth(0.2f, 0.8f, n.z);
-                    float mr = br + (tr - br) * tar, mg = bg + (tg - bg) * tar, mb = bb + (tb - bb) * tar;
-                    float grime = cavity * 0.5f + 0.15f * smooth(0.6f, 0.9f, fbm(px * 6.0f, py * 6.0f, seed + 7u, 2));
-                    float vr = (mr * (0.25f + 0.55f * diff) + mr * env * 0.5f) * ao + spec * (0.6f + 0.4f * mr);
-                    float vg = (mg * (0.25f + 0.55f * diff) + mg * env * 0.5f) * ao + spec * (0.6f + 0.4f * mg);
-                    float vb = (mb * (0.25f + 0.55f * diff) + mb * env * 0.5f) * ao + spec * (0.6f + 0.4f * mb);
-                    vr += (0.12f - vr) * grime;
-                    vg += (0.1f - vg) * grime;
-                    vb += (0.07f - vb) * grime;
-                    ar += vr;
-                    ag += vg;
-                    ab += vb;
-                }
-            float cov = (float)body / 4.0f, sa = sh / 4.0f;
-            if (body > 0) {
-                float a = cov + sa * (1.0f - cov), k = cov / a;
-                put(bd, x, y, ar / (float)body * k, ag / (float)body * k, ab / (float)body * k, a);
-            } else if (sa > 0.002f)
-                put(bd, x, y, 0.02f, 0.02f, 0.02f, sa);
+    const float cx = full * 0.5f, cy = full * 0.5f;
+    const float r = d * 0.2f, h = d * 0.4f;                /* the pin's radius, how much of its side shows */
+    const float lean = rnd.range(-0.35f, 0.35f);             /* (not all quite straight) */
+    const float topX = cx, topY = cy, footX = cx + lean, footY = cy + h;
+    const float tarnish = rnd.range(0.0f, 1.0f);
+    /* steel, a little warmer or bluer, older or newer */
+    const float base = (nickel ? 0.74f : 0.70f) - 0.08f * tarnish;
+    auto steel = [&](float k) {
+        return juce::Colour::fromFloatRGBA(juce::jlimit(0.0f, 1.0f, base * k * 1.0f), juce::jlimit(0.0f, 1.0f, base * k * 1.01f),
+                                           juce::jlimit(0.0f, 1.0f, base * k * 1.04f), 1.0f);
+    };
+    /* ---- the shadows: long and soft to the lower right, a short one to the left, the dark ring at its foot */
+    for (int i = 0; i < 6; ++i) {
+        float w = r * 2.0f + (float)i * 1.4f;
+        juce::Path sp;
+        sp.startNewSubPath(footX, footY);
+        sp.lineTo(footX + d * 0.55f, footY + d * 0.42f);
+        g.setColour(juce::Colours::black.withAlpha(0.10f - 0.012f * (float)i));
+        g.strokePath(sp, juce::PathStrokeType(w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    for (int i = 0; i < 3; ++i) {
+        juce::Path sp;
+        sp.startNewSubPath(footX, footY);
+        sp.lineTo(footX - d * 0.2f, footY + d * 0.06f);
+        g.setColour(juce::Colours::black.withAlpha(0.06f));
+        g.strokePath(sp, juce::PathStrokeType(r * 2.0f + (float)i * 1.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    {
+        /* its foot: the hole in the panel, a little dark grime round it */
+        juce::Rectangle<float> foot(r * 3.0f, r * 1.25f);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xc0000000), footX, footY, juce::Colour(0x00000000), footX + r * 1.6f, footY, true));
+        g.fillEllipse(foot.withCentre({footX, footY}));
+    }
+    /* ---- the side: a cylinder, lit from the left, the lamp's streak on its right; its rings */
+    {
+        juce::Path side;
+        side.addRectangle(-r, 0.0f, 2.0f * r, h);
+        auto tf = juce::AffineTransform::shear(lean / h, 0.0f).translated(topX, topY);
+        juce::ColourGradient cg(steel(0.45f), topX - r, 0.0f, steel(0.32f), topX + r, 0.0f, false);
+        cg.addColour(0.18, steel(1.05f));
+        cg.addColour(0.32, steel(0.85f));
+        cg.addColour(0.62, steel(0.55f));
+        cg.addColour(0.80, steel(0.95f));     /* (the lamp) */
+        cg.addColour(0.90, steel(0.5f));
+        g.setGradientFill(cg);
+        g.fillPath(side, tf);
+        /* the bottom of the side: an ellipse into the panel */
+        g.fillEllipse(juce::Rectangle<float>(2.0f * r, r * 0.9f).withCentre({footX, footY}));
+        /* the rings: grooves turned into it, each a dark line with a lit lip under it */
+        const int nr = 5;
+        for (int i = 1; i <= nr; ++i) {
+            float t = (float)i / (float)(nr + 1);
+            float y = topY + h * t, x = topX + lean * t;
+            juce::Path ring;
+            ring.addCentredArc(x, y, r, r * 0.42f, 0.0f, 1.5708f, 4.7124f, true);
+            g.setColour(juce::Colours::black.withAlpha(0.5f));
+            g.strokePath(ring, juce::PathStrokeType(0.75f));
+            g.setColour(juce::Colours::white.withAlpha(0.28f));
+            g.strokePath(ring, juce::PathStrokeType(0.35f), juce::AffineTransform::translation(0.0f, 0.55f));
         }
-    });
+    }
+    /* ---- the top: a chamfered disk, the turning marks, the light on its chamfer */
+    {
+        auto top = juce::Rectangle<float>(2.0f * r, r * 1.0f).withCentre({topX, topY});
+        juce::ColourGradient cg(steel(1.15f), top.getX(), top.getY(), steel(0.5f), top.getRight(), top.getBottom(), false);
+        g.setGradientFill(cg);
+        g.fillEllipse(top);
+        auto flat = top.reduced(r * 0.28f, r * 0.14f);
+        juce::ColourGradient cf(steel(0.92f), flat.getX(), flat.getY(), steel(0.7f), flat.getRight(), flat.getBottom(), false);
+        g.setGradientFill(cf);
+        g.fillEllipse(flat);
+        for (int i = 1; i < 4; ++i) {
+            float k = (float)i / 4.0f;
+            g.setColour(juce::Colours::white.withAlpha(0.08f));
+            g.drawEllipse(flat.reduced(flat.getWidth() * 0.5f * k * 0.8f, flat.getHeight() * 0.5f * k * 0.8f), 0.25f);
+        }
+        /* the glint of the window on the chamfer's upper left, the lamp's on its right */
+        g.setColour(juce::Colours::white.withAlpha(0.75f));
+        juce::Path gl;
+        gl.addCentredArc(topX, topY, r * 0.92f, r * 0.46f, 0.0f, -2.2f, -1.0f, true);
+        g.strokePath(gl, juce::PathStrokeType(0.55f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(juce::Colours::white.withAlpha(0.35f));
+        juce::Path gl2;
+        gl2.addCentredArc(topX, topY, r * 0.92f, r * 0.46f, 0.0f, 0.9f, 1.5f, true);
+        g.strokePath(gl2, juce::PathStrokeType(0.45f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(juce::Colours::black.withAlpha(0.35f));
+        g.drawEllipse(top, 0.3f);
+    }
+    /* ---- a little tarnish, a scratch */
+    if (tarnish > 0.5f) {
+        g.setColour(juce::Colour::fromFloatRGBA(0.35f, 0.3f, 0.22f, 0.12f * tarnish));
+        g.fillEllipse(juce::Rectangle<float>(r * 0.9f, r * 1.4f).withCentre({topX + r * 0.3f, topY + h * rnd.range(0.3f, 0.7f)}));
+    }
     return img;
 }
 } // namespace dfui

@@ -4,6 +4,12 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.2
+- The light now falls on the panel: a broad pool from the upper left, darker towards the lower right, the lamp's reflection in the enamel
+- New knobs as on the original: a black knurled skirt, a white cap, the white pointer down to the edge
+- New patch pins: ribbed stainless steel, standing up out of the panel, each with its long shadow
+- New cables: thin glossy wires, alligator clips in soft tapered PVC boots with steel jaws, soft shadows
+
 ## 0.1.1
 - Resizing the window and the section zoom are smooth now: while the window moves, the panel's pictures are only stretched, and they are made sharp again the moment it rests - using all of the computer's cores (before, every frame of a resize redrew the whole panel pixel by pixel and the window stuttered)
 - Closing FL Studio (or any host) with PILSNER-23 loaded no longer hangs: the fonts are let go when the last window closes, not when the host unloads the plugin
