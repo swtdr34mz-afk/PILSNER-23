@@ -58,6 +58,7 @@ public:
     /* the loopers */
     pl::Loop loopCopy(int ch) const;
     void clearLoop(int ch);
+    void setLoop(int ch, const pl::Loop &l);
     std::atomic<bool> rec[pl::NCH];
     void hit(int ch, float vel);              /* a pad */
 

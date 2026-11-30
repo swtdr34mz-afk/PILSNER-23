@@ -104,3 +104,14 @@ if(PILSNER23_SNAPSHOT)
         JucePlugin_Build_Standalone=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0)
     target_link_libraries(PilsnerShot PRIVATE PilsnerData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()
+
+# the teaser, filmed by the plugin itself (tools/film.cpp; tools/edit_teaser.py cuts it): -DPILSNER23_FILM=ON
+option(PILSNER23_FILM "build PilsnerFilm, the teaser's frames and sound" OFF)
+if(PILSNER23_FILM)
+    juce_add_console_app(PilsnerFilm PRODUCT_NAME "PilsnerFilm")
+    target_sources(PilsnerFilm PRIVATE tools/film.cpp ${PILSNER23_SOURCES})
+    target_include_directories(PilsnerFilm PRIVATE dsp src)
+    target_compile_definitions(PilsnerFilm PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Build_Standalone=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0)
+    target_link_libraries(PilsnerFilm PRIVATE PilsnerData juce::juce_audio_utils juce::juce_audio_formats juce::juce_recommended_config_flags)
+endif()
