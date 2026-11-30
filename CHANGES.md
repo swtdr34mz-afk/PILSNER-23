@@ -11,6 +11,7 @@ The first release. An organismic, semi-modular drum machine in the spirit of the
 - The patch field: drag cables with alligator clips between brass and nickel posts. Triggers, FM, cutoff, color, REC inputs; clock divisions, envelopes, loops, the channels' sound, WIRRWARR and the LFO as outputs
 - WIRRWARR: a shift register that slowly forgets its pattern (chaos), two gates, two stepped CVs
 - Room and ping-pong echo with sends, drive, volume
+- The panel in deep red enamel, black print, a slate-grey frame and a black patch field
 - 8 factory presets and your own (knobs, cables and loops in one), the section zoom, the window keeps its size
 - Right-click any knob or switch for MIDI learn
 - VST3 for Windows, VST3/AU/Standalone (with installer) for the Mac, VST3/LV2/Standalone for Linux

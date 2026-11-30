@@ -24,18 +24,18 @@ juce::Font font(float size, bool bold)
 
 namespace
 {
-/* the colours: the print on the cream (dark), on the gold and the black (cream), the brass print in the patch field */
-const juce::Colour INK(0xff1d1813), INK_SOFT(0xff5a4c3a);
-const juce::Colour CREAM(0xfff1e6cc), CREAM_SOFT(0xffc9b998);
-const juce::Colour BRASS(0xffd9b25e);
+/* the colours: the print on the red (black), on the slate and the black (white), the red print in the patch field */
+const juce::Colour INK(0xff120807), INK_SOFT(0xff3c0c09);
+const juce::Colour CREAM(0xfff3f1ec), CREAM_SOFT(0xffb9c4cf);
+const juce::Colour BRASS(0xffe0382c);
 const juce::Colour GOLD_DEEP(0xff5a3a0a);
 const juce::Colour LED_RED(0xffff3a1a), LED_AMBER(0xffffa11c), LED_GREEN(0xff7dff4a);
-const juce::Colour PANEL_UNDER(0xffd8ceb6);
+const juce::Colour PANEL_UNDER(0xff8e1611);
 constexpr float KNOB_ARC = 2.618f;            /* +-150 degrees */
 
 /* the layout */
-constexpr float NAMES_Y0 = 30.0f, NAMES_Y1 = 56.0f;      /* the names' band (gold) */
-constexpr float FIELD_Y1 = 478.0f;                       /* the controls' field (cream): from the names to here */
+constexpr float NAMES_Y0 = 30.0f, NAMES_Y1 = 56.0f;      /* the names' band (slate) */
+constexpr float FIELD_Y1 = 478.0f;                       /* the controls' field (red): from the names to here */
 constexpr float PATCH_Y0 = 500.0f, PATCH_Y1 = 842.0f;    /* the patch field (black) */
 constexpr float R1 = 112.0f, R2 = 188.0f, SHAPER_Y = 226.0f, R3 = 284.0f, R4 = 362.0f, PAD_Y = 426.0f, STRIP_Y = 463.0f;
 constexpr float IN_Y = 590.0f, OUT_Y = 704.0f, OUT2_Y = 796.0f;
@@ -1085,11 +1085,11 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         hot.push_back(p->getBounds().toFloat().getCentre());
     for (auto *j : jacks)
         hot.push_back(j->centre);
-    /* the coat: cream enamel over the controls, black over the patch field, the frame pilsner gold */
+    /* the coat: deep red enamel over the controls, black over the patch field, the frame slate blue-grey */
     auto &zs = dfui::faceZones();
-    zs.base[0] = 0.62f, zs.base[1] = 0.40f, zs.base[2] = 0.075f;
+    zs.base[0] = 0.40f, zs.base[1] = 0.47f, zs.base[2] = 0.54f;
     zs.zones.clear();
-    zs.zones.push_back({juce::Rectangle<float>(SECS[0].x0, NAMES_Y1, SECS[6].x1 - SECS[0].x0, FIELD_Y1 - NAMES_Y1), {0.86f, 0.82f, 0.72f}});
+    zs.zones.push_back({juce::Rectangle<float>(SECS[0].x0, NAMES_Y1, SECS[6].x1 - SECS[0].x0, FIELD_Y1 - NAMES_Y1), {0.60f, 0.075f, 0.06f}});
     zs.zones.push_back({juce::Rectangle<float>(SECS[0].x0, PATCH_Y0, SECS[6].x1 - SECS[0].x0, PATCH_Y1 - PATCH_Y0), {0.075f, 0.07f, 0.068f}});
     juce::Image img = dfui::renderFace((float)W, (float)H, sc, hot, area);
     dfui::addFingerprints(img, sc, {{165, 420}, {640, 410}, {1150, 270}, {900, 190}, {1480, 360}, {420, 300}, {1300, 120},
@@ -1100,7 +1100,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         juce::Graphics g(ink);
         g.addTransform(juce::AffineTransform::translation(-area.getX(), -area.getY()).scaled(sc));
         const float L0 = SECS[0].x0, L1 = SECS[6].x1;
-        /* the names' band: the sections' names in cream, a line between them */
+        /* the names' band: the sections' names in white, a line between them */
         for (int i = 0; i < 7; ++i) {
             const Sec &s = SECS[i];
             text(g, s.name, (s.x0 + s.x1) * 0.5f, (NAMES_Y0 + NAMES_Y1) * 0.5f + 1.0f, 15.0f, CREAM, true, s.x1 - s.x0);
@@ -1179,7 +1179,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         for (int i = 0; i < 3; ++i)
             text(g, LL[i], 1272.0f + 44.0f * (float)i, R4 - 16.0f, 10.0f, INK, true, 50.0f);
 
-        /* the patch field: the columns' names, each post's name under it (the outputs' in a cream box) */
+        /* the patch field: the columns' names, each post's name under it (the outputs' in a white box) */
         for (int i = 0; i < 7; ++i) {
             const Sec &s = SECS[i];
             if (i > 0) {
@@ -1213,7 +1213,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             text(g, "TRIG: LOOP " + juce::String(c + 1) + " when free", (SECS[c].x0 + SECS[c].x1) * 0.5f, OUT2_Y, 9.5f, CREAM_SOFT, true, 200.0f);
         text(g, "CLOCK IN: RATE when free", 1320.0f, IN_Y + 44.0f, 9.0f, CREAM_SOFT, true, 160.0f);
 
-        /* the maker and the name, on the gold */
+        /* the maker and the name, on the slate */
         text(g, "swtdr34mz", 130.0f, H - 36.0f, 15.0f, CREAM, true, 200.0f);
         text(g, "ORGANISMIC DRUM MACHINE", 150.0f, H - 19.0f, 9.5f, CREAM_SOFT, true, 260.0f);
         {

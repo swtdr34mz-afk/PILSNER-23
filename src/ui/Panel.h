@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
-/* The panel, 1600 x 900 units, drawn as the real thing (Render.h): cream enamel over the controls, the frame in a
- * deep pilsner gold, the patch field in black with brass and nickel binding posts. The static parts (the coat, the
+/* The panel, 1600 x 900 units, drawn as the real thing (Render.h): deep red enamel over the controls, the frame in
+ * slate blue-grey, the patch field in black with brass and nickel binding posts. The static parts (the coat, the
  * print, grime and dust) are one picture, made again only when the size changes; knobs, switches, pads, buttons, the
  * display, the LEDs, the posts and the cables are their own components above it.
  *

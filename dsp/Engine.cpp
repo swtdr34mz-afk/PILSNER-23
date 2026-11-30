@@ -205,7 +205,10 @@ float Engine::voice(int ch, float fm, float cut)
     } else if (param[P_SH1_CYCLE + 3 * ch] > 0.5f) {
         s.trigger(0.8f);         /* (CYCLE on: it runs by itself) */
     }
-    const float amp = sus + (1.0f - sus) * s.env * s.level;
+    if (sus < 0.002f)
+        s.opened = false;
+    const float floor = s.opened ? sus : 0.0f;
+    const float amp = floor + (1.0f - floor) * s.env * s.level;
     envNow[ch].store(amp);
     src[S_ENV1 + ch] = amp;
     if (amp < 1e-5f && age > 0.05f)
@@ -324,6 +327,10 @@ void Engine::process(float *Lo, float *Ro, int n, const Transport &t)
 {
     const double beatsPerSample = t.bpm / 60.0 / (double)sr;
     if (!t.playing) {
+        /* stopped: the drones close (they open again with the next hit) */
+        if (running)
+            for (auto &sh : shp)
+                sh.opened = false;
         running = false;
         lastPpq = -1.0;
     } else if (!running || lastPpq < 0.0 || t.ppq < lastPpq - 0.05 || t.ppq > lastPpq + 1.0) {

@@ -83,12 +83,15 @@ int main()
             CHECK(peak(L, L.size() - (size_t)(sr * 0.2f)) < 0.002f, "%s at %.0f: does not end\n", CH_NAME[c], sr);
         }
 
-    /* ---- the shaper's sustain: the channel drones without a hit */
+    /* ---- the shaper's sustain: once played, the channel drones on (and not before) */
     {
         Engine e;
         e.prepare(48000.0f);
         dry(e);
         e.setParam(P_SH2_SUSTAIN, 0.6f);
+        auto Q = run(e, 24000, Transport());
+        CHECK(peak(Q) < 0.001f, "the sustain drones before the channel was played\n");
+        e.hit(CH_BASS, 0.8f);
         auto L = run(e, 48000, Transport());
         CHECK(peak(L, 24000) > 0.05f, "the bass's sustain does not drone (%.3f)\n", peak(L, 24000));
         /* CYCLE: the BD triggers itself */
@@ -185,6 +188,7 @@ int main()
         f.setParam(P_SH1_SUSTAIN, 1.0f);
         f.setParam(P_LFO_RATE, 0.4f);
         f.setParam(P_BD_FM, 1.0f);
+        f.hit(CH_BD, 1.0f);
         auto M = run(f, 96000, Transport());
         CHECK(peak(M) > 0.1f, "the FM'd drone is silent\n");
         CHECK(q.countInto(D_FM1) == 1, "countInto\n");

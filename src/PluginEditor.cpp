@@ -7,7 +7,7 @@ namespace plui
 {
 namespace
 {
-const juce::Colour YELLOW(0xffd9a43a), AMBER(0xffffa11c);
+const juce::Colour YELLOW(0xffe0382c), AMBER(0xffffa11c);
 }
 
 juce::Rectangle<float> Bar::box(int b) const
@@ -149,8 +149,8 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     addAndMakeVisible(bar);
     addAndMakeVisible(holder);
     holder.addAndMakeVisible(panel);
-    zoom = std::make_unique<szoom::Driver>(holder, panel, (float)plui::Panel::W, (float)plui::Panel::H, juce::Colour(0xffd9a43a),
-                                           juce::Colour(0xff1d1813), &panel.sharp);
+    zoom = std::make_unique<szoom::Driver>(holder, panel, (float)plui::Panel::W, (float)plui::Panel::H, juce::Colour(0xffe0382c),
+                                           juce::Colour(0xff120807), &panel.sharp);
     zoom->setSections(panel.zoomSections());
     const double W = plui::Panel::W, H = plui::Panel::H + plui::Bar::H;
     /* as large as fits the screen at most */

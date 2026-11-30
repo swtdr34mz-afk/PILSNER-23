@@ -98,12 +98,14 @@ private:
     struct Shaper {
         float env = 0.0f, rate = 0.0f;
         bool active = false;
+        bool opened = false;      /* (the sustain's floor holds only once the channel was played: no preset drones by itself) */
         float level = 1.0f;
         void trigger(float vel)
         {
             env = 1.0f;
             level = vel;
             active = true;
+            opened = true;
         }
     } shp[NCH];
     float out[NCH] = {}, prevOut[NCH] = {};
