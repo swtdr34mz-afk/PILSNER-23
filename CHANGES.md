@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.1
+- Fixed: the plugin could crash when the DAW unloads it (reported in Nuendo 15 on Windows 10) - the fonts and the switches' pictures are now let go with the last open window instead of living until the library is unloaded
+
 ## 0.1.0
 The first release. An organismic, semi-modular drum machine in the spirit of the SOMA Pulsar-23:
 - Four channels - BD, BASS, SNARE, HATS/CYMBAL - each with its shaper: decay, sustain (turn it up and the drum becomes a drone) and cycle (it triggers itself)

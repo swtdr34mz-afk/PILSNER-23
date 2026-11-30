@@ -13,9 +13,18 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../PluginProcessor.h"
 #include "../SectionZoom.h"
+#include <map>
+#include <tuple>
 
 namespace plui
 {
+/* what all open windows share, let go with the last one (see font()) */
+struct Shared {
+    Shared();
+    juce::Typeface::Ptr semi, bold;
+    std::map<std::tuple<int, int, int, int>, juce::Image> toggles;
+};
+
 class Panel : public juce::Component, private juce::Timer
 {
 public:
@@ -70,6 +79,8 @@ private:
     Key *runKey = nullptr;
     Display *display = nullptr;
     Cables *cables = nullptr;
+    Jack *dragFrom = nullptr;          /* (the post a cable is being dragged from) */
+    juce::SharedResourcePointer<Shared> shared;
 
     void build();
     juce::Image makeBackground(juce::Rectangle<float> area, float sc);

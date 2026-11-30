@@ -51,6 +51,7 @@ public:
     szoom::Driver &getZoom() { return *zoom; }
 
 private:
+    juce::SharedResourcePointer<plui::Shared> shared;   /* (the fonts: alive as long as the window, let go with it) */
     PilsnerProcessor &proc;
     plui::Bar bar{proc};
     juce::Component holder;                       /* (the panel's place, under the bar: the zoom works in it) */

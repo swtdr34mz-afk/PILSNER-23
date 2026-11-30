@@ -15,11 +15,20 @@ using dfui::shadowMargin;
 
 namespace plui
 {
+/* The fonts and the toggle switches' pictures: held while a window is open (Shared, through a
+ * juce::SharedResourcePointer), let go with the last one - never in statics, which live until the host unloads the
+ * plugin's library and are only torn down then, after JUCE itself (the crash on unloading it in Nuendo, the hang on
+ * closing FL Studio). */
+Shared::Shared()
+    : semi(juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize)),
+      bold(juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize))
+{
+}
+
 juce::Font font(float size, bool bold)
 {
-    static juce::Typeface::Ptr semi = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize);
-    static juce::Typeface::Ptr bld = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
-    return juce::Font(juce::FontOptions(bold ? bld : semi).withHeight(size));
+    juce::SharedResourcePointer<Shared> sh;
+    return juce::Font(juce::FontOptions(bold ? sh->bold : sh->semi).withHeight(size));
 }
 
 namespace
@@ -287,7 +296,8 @@ struct Panel::Switch : juce::Component
     }
     static const juce::Image &picture(float sc, int position, int positions, int variant)
     {
-        static std::map<std::tuple<int, int, int, int>, juce::Image> cache;
+        juce::SharedResourcePointer<Shared> sh;
+        auto &cache = sh->toggles;
         auto key = std::make_tuple((int)std::lround(sc * 20.0f), position, positions, variant);
         auto it = cache.find(key);
         if (it == cache.end())
@@ -1000,10 +1010,6 @@ juce::Point<float> Panel::padCentre(int ch) const
     return ch >= 0 && ch < (int)pads.size() ? pads[(size_t)ch]->getBounds().toFloat().getCentre() : juce::Point<float>();
 }
 
-namespace
-{
-Panel::Jack *dragFrom = nullptr;
-}
 
 void Panel::beginDrag(Jack *from, juce::Point<float> at)
 {
