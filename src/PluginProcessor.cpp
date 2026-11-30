@@ -291,6 +291,12 @@ void PilsnerProcessor::clearLoop(int ch)
     engine->loops[juce::jlimit(0, NCH - 1, ch)].clear();
 }
 
+void PilsnerProcessor::setLoop(int ch, const Loop &lp)
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    engine->loops[juce::jlimit(0, NCH - 1, ch)] = lp;
+}
+
 void PilsnerProcessor::hit(int ch, float vel)
 {
     int a, n, b, m;
