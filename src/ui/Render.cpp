@@ -1,10 +1,129 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
 #include "Render.h"
+#include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include <cmath>
 
 namespace dfui
 {
+/* ======================================================================================= speed === */
+float bucket(float density)
+{
+    static constexpr float STEPS[] = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f};
+    for (float s : STEPS)
+        if (density <= s * 1.001f)
+            return s;
+    return density;
+}
+
+namespace
+{
+std::atomic<juce::uint32> lastMotion{0};
+}
+void markMotion() { lastMotion.store(juce::jmax((juce::uint32)1, juce::Time::getMillisecondCounter())); }
+bool inMotion()
+{
+    const auto t = lastMotion.load();
+    return t != 0 && juce::Time::getMillisecondCounter() - t < 280u;
+}
+
+struct Workers::Pool {
+    std::mutex m, callLock;
+    std::condition_variable wake, done;
+    std::vector<std::thread> threads;
+    const std::function<void(int)> *job = nullptr;
+    int rows = 0, active = 0;
+    std::atomic<int> next{0};
+    juce::uint64 gen = 0;
+    bool quit = false;
+
+    void run(const std::function<void(int)> &fn, int n)
+    {
+        for (int y; (y = next.fetch_add(1)) < n;)
+            fn(y);
+    }
+    void loop()
+    {
+        juce::uint64 seen = 0;
+        for (;;) {
+            std::unique_lock<std::mutex> l(m);
+            wake.wait(l, [&] { return quit || gen != seen; });
+            if (quit)
+                return;
+            seen = gen;
+            if (job == nullptr)
+                continue;
+            auto *fn = job;
+            const int n = rows;
+            ++active;
+            l.unlock();
+            run(*fn, n);
+            l.lock();
+            if (--active == 0)
+                done.notify_all();
+        }
+    }
+    void parallel(int n, const std::function<void(int)> &fn)
+    {
+        std::lock_guard<std::mutex> c(callLock);
+        {
+            std::lock_guard<std::mutex> l(m);
+            job = &fn;
+            rows = n;
+            next.store(0);
+            ++gen;
+        }
+        wake.notify_all();
+        run(fn, n);
+        std::unique_lock<std::mutex> l(m);
+        done.wait(l, [&] { return active == 0; });
+        job = nullptr;   /* (a helper waking late finds nothing to do) */
+    }
+};
+
+namespace
+{
+std::atomic<Workers::Pool *> livePool{nullptr};
+}
+
+Workers::Workers()
+{
+    /* (held through a juce::SharedResourcePointer: the first panel opened starts them, any more share them) */
+    pool = std::make_unique<Pool>();
+    const int n = juce::jlimit(0, 31, (int)std::thread::hardware_concurrency() - 1);
+    for (int i = 0; i < n; ++i)
+        pool->threads.emplace_back([p = pool.get()] { p->loop(); });
+    livePool.store(pool.get());
+}
+Workers::~Workers()
+{
+    /* (the last panel closes: all of them stopped and waited for, here and now - never left running
+     * until the plugin's library is unloaded, where a host waits on them for ever) */
+    livePool.store(nullptr);
+    std::lock_guard<std::mutex> c(pool->callLock);
+    {
+        std::lock_guard<std::mutex> l(pool->m);
+        pool->quit = true;
+    }
+    pool->wake.notify_all();
+    for (auto &t : pool->threads)
+        t.join();
+}
+
+void parallelRows(int rows, const std::function<void(int)> &row)
+{
+    auto *p = livePool.load();
+    if (p == nullptr || p->threads.empty() || rows < 8) {
+        for (int i = 0; i < rows; ++i)
+            row(i);
+        return;
+    }
+    p->parallel(rows, row);
+}
+
 namespace
 {
 struct V3 {
@@ -161,7 +280,7 @@ juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point
     const WearGrid wg(w, h, hot, 55.0f, 45.0f);
     const float side = WOOD;      /* the black-stained wooden cheeks */
     const float lampX = 0.78f * w, lampY = 0.12f * h;
-    for (int y = 0; y < Hh; y++) {
+    parallelRows(Hh, [&](int y) {
         const float uy = area.getY() + ((float)y + 0.5f) / sc;
         for (int x = 0; x < W; x++) {
             const float ux = area.getX() + ((float)x + 0.5f) / sc;
@@ -272,7 +391,7 @@ juce::Image renderFace(float w, float h, float sc, const std::vector<juce::Point
             b += grit * 0.4f;
             bd.setPixelColour(x, y, juce::Colour::fromFloatRGBA(clamp01(r), clamp01(g), clamp01(b), 1.0f));
         }
-    }
+    });
     return img;
 }
 
@@ -369,7 +488,7 @@ juce::Image renderGlass(float w, float h, float sc, uint32_t seed)
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     Rng rnd(seed);
     const float cx = rnd.range(0.55f, 0.75f) * w, cy = rnd.range(0.45f, 0.7f) * h, a = rnd.range(-0.6f, 0.6f);
-    for (int y = 0; y < Hh; y++)
+    parallelRows(Hh, [&](int y) {
         for (int x = 0; x < W; x++) {
             float ux = (float)x / sc, uy = (float)y / sc;
             /* the lamp in the glass: a soft diagonal band at the upper right, faint */
@@ -381,6 +500,7 @@ juce::Image renderGlass(float w, float h, float sc, uint32_t seed)
             if (al > 0.002f)
                 put(bd, x, y, 0.86f, 0.89f, 0.95f, al);
         }
+    });
     return img;
 }
 
@@ -418,7 +538,7 @@ juce::Image renderKnob(float d, KnobStyle style, uint32_t seed, float sc, float 
     const float collarIn = white ? 0.86f : 0.66f, apo = 0.76f;
     {
         juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
-        for (int y = 0; y < S; y++)
+        parallelRows(S, [&](int y) {
             for (int x = 0; x < S; x++) {
                 float accR = 0, accG = 0, accB = 0, shSum = 0;
                 int body = 0;
@@ -589,6 +709,7 @@ juce::Image renderKnob(float d, KnobStyle style, uint32_t seed, float sc, float 
                 } else if (shadowA > 0.002f)
                     put(bd, x, y, 0.08f, 0.07f, 0.06f, shadowA);
             }
+    });
     }
     juce::Graphics g(img);
     /* the arcs scratched into its top by turning (they turn with it): fine, pale on black, grey on white */
@@ -632,7 +753,7 @@ juce::Image renderRectButton(float w, float h, uint32_t seed, float sc, juce::Co
     Rng rnd(seed);
     const float tone = rnd.range(-0.015f, 0.015f);
     const float lr = lit.getFloatRed(), lg = lit.getFloatGreen(), lb = lit.getFloatBlue();
-    for (int y = 0; y < SH; y++)
+    parallelRows(SH, [&](int y) {
         for (int x = 0; x < SW; x++) {
             float r = 0, g = 0, b = 0, sh = 0, glow = 0;
             int body = 0;
@@ -690,6 +811,7 @@ juce::Image renderRectButton(float w, float h, uint32_t seed, float sc, juce::Co
             else if (sa > 0.002f)
                 put(bd, x, y, 0.08f, 0.07f, 0.06f, sa);
         }
+    });
     return img;
 }
 
@@ -703,7 +825,7 @@ juce::Image renderRoundButton(float d, uint32_t seed, float sc, juce::Colour rin
     Rng rnd(seed);
     const float tone = rnd.range(-0.015f, 0.015f);
     const bool hasRing = !ring.isTransparent();
-    for (int y = 0; y < S; y++)
+    parallelRows(S, [&](int y) {
         for (int x = 0; x < S; x++) {
             float r = 0, g = 0, b = 0, sh = 0, rg = 0, glow = 0;
             int body = 0;
@@ -750,6 +872,7 @@ juce::Image renderRoundButton(float d, uint32_t seed, float sc, juce::Colour rin
             else if (sa > 0.002f)
                 put(bd, x, y, 0.08f, 0.07f, 0.06f, sa);
         }
+    });
     return img;
 }
 
@@ -912,7 +1035,7 @@ juce::Image renderToggle(float sc, int position, int positions, int variant, juc
     const V3 rd = norm3({0.0f, -0.5f, -1.0f});
     const float ZT = 24.0f;
     const V3 Ldir = norm3({-0.4f, -0.5f, 1.25f});      /* (the shadows: from the key light, its broad box higher up) */
-    for (int y = 0; y < SH; ++y)
+    parallelRows(SH, [&](int y) {
         for (int x = 0; x < SW; ++x) {
             float accR = 0, accG = 0, accB = 0, cov = 0, shA = 0;
             for (int sy = 0; sy < 2; ++sy)
@@ -1000,6 +1123,7 @@ juce::Image renderToggle(float sc, int position, int positions, int variant, juc
             } else if (sa > 0.003f)
                 put(bd, x, y, 0.06f, 0.045f, 0.02f, sa);
         }
+    });
     return img;
 }
 
@@ -1019,7 +1143,7 @@ juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool dark, floa
     Rng rnd(seed);
     const float tone = rnd.range(-0.012f, 0.012f), shine = rnd.range(0.2f, 1.0f);
     const float sh = 1.0f - 0.6f * pressed;
-    for (int y = 0; y < SH; y++)
+    parallelRows(SH, [&](int y) {
         for (int x = 0; x < SW; x++) {
             float r = 0, g = 0, b = 0, sa = 0;
             int body = 0;
@@ -1075,6 +1199,7 @@ juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool dark, floa
             } else if (s2 > 0.002f)
                 put(bd, x, y, 0.12f, 0.08f, 0.0f, s2);
         }
+    });
     return img;
 }
 
@@ -1091,7 +1216,7 @@ juce::Image renderPad(float w, float h, uint32_t seed, float sc, float glow)
     const float wellR = 5.5f, padIn = 3.0f, padR = 4.5f;
     Rng rnd(seed);
     const float worn = rnd.range(0.0f, 1.0f);
-    for (int y = 0; y < SH; y++)
+    parallelRows(SH, [&](int y) {
         for (int x = 0; x < SW; x++) {
             float r = 0, g = 0, b = 0, a = 0;
             for (int sy = 0; sy < 2; sy++)
@@ -1148,6 +1273,7 @@ juce::Image renderPad(float w, float h, uint32_t seed, float sc, float glow)
                 put(bd, x, y, r / 4.0f / al, g / 4.0f / al, b / 4.0f / al, al);
             }
         }
+    });
     return img;
 }
 /* ============================================================================== the binding posts === */
@@ -1166,7 +1292,7 @@ juce::Image renderPost(float d, uint32_t seed, float sc, bool nickel)
     const float br = nickel ? 0.70f : 0.80f, bg = nickel ? 0.70f : 0.60f, bb = nickel ? 0.68f : 0.30f;
     const float tr = nickel ? 0.40f : 0.42f, tg = nickel ? 0.40f : 0.31f, tb = nickel ? 0.38f : 0.15f;
     const float sector = 1.0471976f;
-    for (int y = 0; y < S; y++)
+    parallelRows(S, [&](int y) {
         for (int x = 0; x < S; x++) {
             float ar = 0, ag = 0, ab = 0, sh = 0;
             int body = 0;
@@ -1243,6 +1369,7 @@ juce::Image renderPost(float d, uint32_t seed, float sc, bool nickel)
             } else if (sa > 0.002f)
                 put(bd, x, y, 0.02f, 0.02f, 0.02f, sa);
         }
+    });
     return img;
 }
 } // namespace dfui

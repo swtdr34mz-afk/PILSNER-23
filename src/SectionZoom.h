@@ -74,11 +74,13 @@ struct Sharp
         return picture.isNull() || (!moving && std::fabs(want - made) > 0.01f);
     }
     /* the shown section, sharp: paintPart(g, density) paints the panel's picture (g already moved and scaled) */
-    void draw(juce::Graphics &g, float density, float fullDensity, const std::function<void(juce::Graphics &, float)> &paintPart)
+    /* (hold: the window is being resized - the picture it has only stretched, made again once it rests) */
+    void draw(juce::Graphics &g, float density, float fullDensity, const std::function<void(juce::Graphics &, float)> &paintPart,
+              bool hold = false)
     {
         if (r.isEmpty() || moving || density <= fullDensity * 1.02f)
             return;
-        if (!cache.isValid() || std::fabs(density - cacheDensity) > 0.02f) {
+        if (!cache.isValid() || (!hold && std::fabs(density - cacheDensity) > 0.02f)) {
             cacheDensity = density;
             const float zd = juce::jmin(density, 8.0f);
             cache = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(r.getWidth() * zd)), juce::jmax(1, (int)std::ceil(r.getHeight() * zd)), true);

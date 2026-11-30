@@ -52,6 +52,7 @@ public:
 
 private:
     PilsnerProcessor &proc;
+    juce::SharedResourcePointer<plui::Shared> shared;   /* (the fonts: alive as long as the window, let go with it) */
     plui::Bar bar{proc};
     juce::Component holder;                       /* (the panel's place, under the bar: the zoom works in it) */
     plui::Panel panel;

@@ -4,6 +4,10 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.1.1
+- Resizing the window and the section zoom are smooth now: while the window moves, the panel's pictures are only stretched, and they are made sharp again the moment it rests - using all of the computer's cores (before, every frame of a resize redrew the whole panel pixel by pixel and the window stuttered)
+- Closing FL Studio (or any host) with PILSNER-23 loaded no longer hangs: the fonts are let go when the last window closes, not when the host unloads the plugin
+
 ## 0.1.0
 The first release. An organismic, semi-modular drum machine in the spirit of the SOMA Pulsar-23:
 - Four channels - BD, BASS, SNARE, HATS/CYMBAL - each with its shaper: decay, sustain (turn it up and the drum becomes a drone) and cycle (it triggers itself)

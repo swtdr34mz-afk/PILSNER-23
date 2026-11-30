@@ -15,11 +15,19 @@ using dfui::shadowMargin;
 
 namespace plui
 {
+/* The fonts and the switches' pictures: held while a window is open (Shared, through a juce::SharedResourcePointer),
+ * let go with the last one - never in statics, which live until the host unloads the plugin's library and are only
+ * then torn down (FL Studio hung there on closing, waiting on the system's font service). */
+Shared::Shared()
+    : semi(juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize)),
+      bold(juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize))
+{
+}
+
 juce::Font font(float size, bool bold)
 {
-    static juce::Typeface::Ptr semi = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansSemiBold_ttf, BinaryData::FiraSansSemiBold_ttfSize);
-    static juce::Typeface::Ptr bld = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
-    return juce::Font(juce::FontOptions(bold ? bld : semi).withHeight(size));
+    juce::SharedResourcePointer<Shared> sh;
+    return juce::Font(juce::FontOptions(bold ? sh->bold : sh->semi).withHeight(size));
 }
 
 namespace
@@ -202,9 +210,10 @@ struct Panel::Knob : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
-        float sc = physScale(g);
+        const float density = physScale(g);
         float a = angle();
-        if (cache.isNull() || std::fabs(a - cacheAngle) > 0.004f || std::fabs(sc - cacheScale) > 0.01f) {
+        if (dfui::stale(cache, cacheScale, density) || std::fabs(a - cacheAngle) > 0.004f) {
+            const float sc = dfui::madeAt(cache, cacheScale, density);
             cache = renderKnob(d, style, seed, sc, a);
             cacheAngle = a;
             cacheScale = sc;
@@ -279,15 +288,19 @@ struct Panel::Switch : juce::Component
     void paint(juce::Graphics &g) override
     {
         /* the traced switch (Render.h): made once per position, variant and size, shared by all switches */
-        const float sc = juce::jmin(7.2f, physScale(g) * SIZE);
+        const float want = dfui::bucket(juce::jmin(7.2f, physScale(g) * SIZE));
+        if (shownScale <= 0.0f || !dfui::inMotion())
+            shownScale = want;
         const int variant = (int)(seed % 3u);
-        auto &img = picture(sc, pos, n, variant);
+        auto &img = picture(shownScale, pos, n, variant);
         auto c = getLocalBounds().toFloat().getCentre();
         g.drawImage(img, juce::Rectangle<float>(40.0f * SIZE, 54.0f * SIZE).withCentre(c.translated(0.0f, 5.0f * SIZE)));
     }
-    static const juce::Image &picture(float sc, int position, int positions, int variant)
+    float shownScale = 0.0f;
+    juce::SharedResourcePointer<Shared> shared;
+    const juce::Image &picture(float sc, int position, int positions, int variant)
     {
-        static std::map<std::tuple<int, int, int, int>, juce::Image> cache;
+        auto &cache = shared->toggles;
         auto key = std::make_tuple((int)std::lround(sc * 20.0f), position, positions, variant);
         auto it = cache.find(key);
         if (it == cache.end())
@@ -328,15 +341,16 @@ struct Panel::Btn : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
-        float sc = physScale(g);
+        const float density = physScale(g);
         float l = std::round(litNow * 10.0f) / 10.0f;
-        if (cache.isNull() || l != cacheLit || std::fabs(sc - cacheScale) > 0.01f) {
+        if (dfui::stale(cache, cacheScale, density) || l != cacheLit) {
+            const float sc = dfui::madeAt(cache, cacheScale, density);
             cache = renderRectButton(w, h, seed, sc, LED_RED, l * 0.85f, false);
             cacheLit = l;
             cacheScale = sc;
         }
         auto ctr = getLocalBounds().toFloat().getCentre();
-        g.drawImage(cache, juce::Rectangle<float>((float)cache.getWidth() / sc, (float)cache.getHeight() / sc).withCentre(ctr));
+        g.drawImage(cache, juce::Rectangle<float>((float)cache.getWidth() / cacheScale, (float)cache.getHeight() / cacheScale).withCentre(ctr));
     }
     bool hitTest(int x, int y) override
     {
@@ -377,15 +391,16 @@ struct Panel::Key : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
-        float sc = physScale(g);
-        if (cache.isNull() || std::fabs(sc - cacheScale) > 0.01f) {
+        const float density = physScale(g);
+        if (dfui::stale(cache, cacheScale, density)) {
+            const float sc = dfui::bucket(density);
             cache = renderKey(w, h, seed, sc, dark, 0.0f);
             cacheDown = renderKey(w, h, seed, sc, dark, 1.0f);
             cacheScale = sc;
         }
         auto ctr = getLocalBounds().toFloat().getCentre();
         const auto &img = down ? cacheDown : cache;
-        g.drawImage(img, juce::Rectangle<float>((float)img.getWidth() / sc, (float)img.getHeight() / sc).withCentre(ctr.translated(0.0f, down ? 0.6f : 0.0f)));
+        g.drawImage(img, juce::Rectangle<float>((float)img.getWidth() / cacheScale, (float)img.getHeight() / cacheScale).withCentre(ctr.translated(0.0f, down ? 0.6f : 0.0f)));
         /* the LED: a small window at the cap's back edge, the light through the plastic around it */
         auto r = juce::Rectangle<float>(7.0f, 3.6f).withCentre({ctr.x, ctr.y - h * 0.5f + 6.0f + (down ? 0.6f : 0.0f)});
         if (litNow > 0.02f) {
@@ -569,10 +584,10 @@ struct Panel::Display : juce::Component
             digit(g, r, segOf(s[i]), false);
         }
         /* the glass: the lamp's reflection, a smudge */
-        float sc = physScale(g);
-        if (glass.isNull() || std::fabs(sc - glassScale) > 0.01f) {
-            glass = dfui::renderGlass(win.getWidth(), win.getHeight(), sc, 909u);
-            glassScale = sc;
+        const float density = physScale(g);
+        if (dfui::stale(glass, glassScale, density)) {
+            glassScale = dfui::bucket(density);
+            glass = dfui::renderGlass(win.getWidth(), win.getHeight(), glassScale, 909u);
         }
         g.drawImage(glass, win);
         g.setColour(juce::Colours::white.withAlpha(0.08f));
@@ -603,9 +618,10 @@ struct Panel::Pad : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
-        float sc = physScale(g);
+        const float density = physScale(g);
         float gl = std::round(glow * 8.0f) / 8.0f;
-        if (cache.isNull() || gl != cacheGlow || std::fabs(sc - cacheScale) > 0.01f) {
+        if (dfui::stale(cache, cacheScale, density) || gl != cacheGlow) {
+            const float sc = dfui::madeAt(cache, cacheScale, density);
             cache = dfui::renderPad(w, h, 700u + (uint32_t)ch * 31u, sc, gl);
             cacheGlow = gl;
             cacheScale = sc;
@@ -708,8 +724,9 @@ struct Panel::Jack : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
-        float sc = physScale(g);
-        if (cache.isNull() || std::fabs(sc - cacheScale) > 0.01f) {
+        const float density = physScale(g);
+        if (dfui::stale(cache, cacheScale, density)) {
+            const float sc = dfui::bucket(density);
             cache = dfui::renderPost(POST_D, 3000u + (uint32_t)index * 17u + (output ? 900u : 0u), sc, output);
             cacheScale = sc;
         }
@@ -955,6 +972,11 @@ void Panel::build()
 
 void Panel::poll()
 {
+    /* the window has come to rest: everything made again at its new size */
+    const bool moving = sharp.moving || dfui::inMotion();
+    if (wasMoving && !moving)
+        repaint();
+    wasMoving = moving;
     for (auto *b : buttons)
         b->update();
     for (auto *l : leds)
@@ -1277,8 +1299,15 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
 void Panel::paint(juce::Graphics &g)
 {
     const float density = physScale(g);
-    const float full = juce::jlimit(0.5f, 3.0f, sharp.fullCapped(density, (float)W, (float)H, 6.0f));
-    if (bg.isNull() || (!sharp.moving && std::fabs(full - bgScale) > 0.01f)) {
+    /* (the window being dragged larger or zoomed: everything only stretched until it rests - poll() then has it all
+     * made again, sharp, on all cores) */
+    if (sharp.moving || (lastDensity > 0.0f && std::fabs(density - lastDensity) > 0.001f))
+        dfui::markMotion();
+    lastDensity = density;
+    /* (under a zoom the whole picture stays the size it has without it - the rest lies under the shade; only the
+     * section is made again, sharp) */
+    const float full = dfui::bucket(juce::jlimit(0.5f, 3.0f, sharp.full(density)));
+    if (bg.isNull() || (!dfui::inMotion() && std::fabs(full - bgScale) > 0.01f)) {
         bgScale = full;
         bg = makeBackground({0.0f, 0.0f, (float)W, (float)H}, full);
     }
@@ -1287,7 +1316,7 @@ void Panel::paint(juce::Graphics &g)
         auto part = sharp.r.expanded(4.0f).getIntersection({0.0f, 0.0f, (float)W, (float)H});
         auto img = makeBackground(part, juce::jmin(zd, 6.0f));
         zg.drawImage(img, part);
-    });
+    }, dfui::inMotion());
 }
 
 std::vector<szoom::Section> Panel::zoomSections() const
