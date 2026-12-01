@@ -1317,7 +1317,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             g.drawText(b, juce::Rectangle<float>(x + wa, y, wb + 4.0f, 40.0f), juce::Justification::centredLeft, false);
             g.drawLine(x, H - 12.0f, L1, H - 12.0f, 1.2f);
         }
-        text(g, "IN THE SPIRIT OF THE SOMA PULSAR-23", 800.0f, H - 28.0f, 9.5f, CREAM_SOFT, true, 400.0f);
+        text(g, "ORGANISMIC DRUM MACHINE", 800.0f, H - 28.0f, 9.5f, CREAM_SOFT, true, 400.0f);
     }
     {
         /* the print's wear: thinner where fingers rub, never gone */
