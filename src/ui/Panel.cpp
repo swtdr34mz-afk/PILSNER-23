@@ -63,8 +63,14 @@ std::vector<juce::Rectangle<float>> *printed = nullptr;
 
 void text(juce::Graphics &g, const juce::String &s, float cx, float cy, float size, juce::Colour c, bool bold = true, float w = 160.0f)
 {
+    /* (printed larger than set: the small print most, so it reads on a 1080p screen too; squeezed a little, never
+       cut, where the place is narrow) */
+    size = size < 10.0f ? juce::jmin(13.0f, size * 1.4f) : size < 13.0f ? size * 1.25f : size;
     g.setColour(c);
-    g.setFont(font(size, bold));
+    auto f = font(size, bold);
+    const float tw0 = juce::GlyphArrangement::getStringWidth(f, s);
+    if (tw0 > w - 4.0f && tw0 > 0.0f) f = f.withHorizontalScale(juce::jmax(0.7f, (w - 4.0f) / tw0));
+    g.setFont(f);
     g.drawText(s, juce::Rectangle<float>(cx - w * 0.5f, cy - size, w, size * 2.0f), juce::Justification::centred, false);
     if (printed != nullptr) {
         float tw = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), s);

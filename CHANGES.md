@@ -4,6 +4,9 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (auto-release.yml), the
 downloads are built into it, and the website and the Discord post follow.
 
+## 0.2.2
+- Larger print on the panel and the patch bay, the small print most of all: easier to read, also on a 1080p screen.
+
 ## 0.2.1
 - The light now falls on the panel: a broad pool from the upper left, darker towards the lower right, the lamp's reflection in the enamel
 - New knobs as on the original: a black knurled skirt, a white cap, the white pointer down to the edge
