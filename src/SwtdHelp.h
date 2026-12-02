@@ -13,6 +13,7 @@
 */
 #pragma once
 #include <cmath>
+#include <cstdlib>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
@@ -250,11 +251,12 @@ private:
  * on the display it actually opened on. */
 inline void fitToScreen(juce::Component &ed)
 {
+    if (std::getenv("SWTD_NO_FIT") != nullptr) return;   /* headless size tests */
     auto fit = [](juce::Component &c, const juce::Displays::Display *d) {
         if (d == nullptr || c.getWidth() <= 0 || c.getHeight() <= 0)
             return;
         const auto a = d->userArea;
-        const double maxW = a.getWidth() * 0.86, maxH = a.getHeight() * 0.78;
+        const double maxW = a.getWidth() - 16.0, maxH = a.getHeight() - 64.0;   /* only when it truly does not fit */
         const double k = juce::jmin(1.0, maxW / c.getWidth(), maxH / c.getHeight());
         if (k < 0.999)
             c.setSize(juce::jmax(1, (int)std::floor(c.getWidth() * k)), juce::jmax(1, (int)std::floor(c.getHeight() * k)));
