@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: no more click when you turn a knob fast or a preset/automation jumps it - every knob now glides over a few milliseconds (drive, levels, room and delay amount, master).
 
 ## 0.2.5
 - Fix: the window opens at the size you left it at again. The screen check from the last update shrank it too eagerly; now it only steps in when the window really would not fit on your screen. (Thanks Mywpmusic for the report!)
