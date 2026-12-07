@@ -112,8 +112,9 @@ float Engine::white()
 void Engine::prepare(float sampleRate)
 {
     sr = sampleRate;
+    gRev = -1.0f;
     for (int p = 0; p < NPARAM; ++p)
-        param[p] = PARAMS[p].def;
+        param[p] = paramT[p] = PARAMS[p].def;
     dlyL.assign((size_t)(sr * 1.6f) + 4, 0.0f);
     dlyR.assign((size_t)(sr * 1.6f) + 4, 0.0f);
     dlyW = 0;
@@ -325,6 +326,20 @@ void Engine::wrStep()
 
 void Engine::process(float *Lo, float *Ro, int n, const Transport &t)
 {
+    const float a0 = 1.0f - std::exp(-32.0f / (0.015f * sr));
+    for (int o = 0; o < n; o += 32) {
+        const int m = std::min(32, n - o);
+        const float a = m == 32 ? a0 : 1.0f - std::exp(-(float)m / (0.015f * sr));
+        for (int p = 0; p < NPARAM; ++p)
+            param[p] = PARAMS[p].steps == 0 ? param[p] + (paramT[p] - param[p]) * a : paramT[p];
+        Transport ts = t;
+        ts.ppq = t.ppq + (double)o * t.bpm / 60.0 / (double)sr;
+        processSlice(Lo + o, Ro + o, m, ts);
+    }
+}
+
+void Engine::processSlice(float *Lo, float *Ro, int n, const Transport &t)
+{
     const double beatsPerSample = t.bpm / 60.0 / (double)sr;
     if (!t.playing) {
         /* stopped: the drones close (they open again with the next hit) */
@@ -352,12 +367,14 @@ void Engine::process(float *Lo, float *Ro, int n, const Transport &t)
         trigPatched[c] = patch.countInto(D_TRIG1 + c) > 0;
     /* the effects' settings */
     const float roomFb = 0.70f + 0.27f * param[P_REV_SIZE], roomDamp = 0.25f + 0.2f * (1.0f - param[P_REV_SIZE]);
-    const float revMix = param[P_REV_MIX] * param[P_REV_MIX] * 1.4f, dlyMix = param[P_DLY_MIX] * param[P_DLY_MIX] * 1.2f;
+    const float revMixT = param[P_REV_MIX] * param[P_REV_MIX] * 1.4f, dlyMixT = param[P_DLY_MIX] * param[P_DLY_MIX] * 1.2f;
     const float fdbk = param[P_DLY_FDBK] * 0.92f;
     const float dlyTarget = delaySeconds(param[P_DLY_TIME]);
     const float dlySmooth = 1.0f - std::exp(-1.0f / (0.25f * sr));
-    const float drive = param[P_DRIVE], dk = 1.0f + drive * drive * 8.0f;
-    const float vol = param[P_VOLUME] * param[P_VOLUME] * 1.9f;
+    const float drive = param[P_DRIVE], dkT = 1.0f + drive * drive * 8.0f;
+    const float volT = param[P_VOLUME] * param[P_VOLUME] * 1.9f;
+    const float gA = 1.0f - std::exp(-1.0f / (0.01f * sr));
+    if (gRev < 0.0f) { gRev = revMixT; gDly = dlyMixT; gDk = dkT; gVol = volT; }
     static const float LVL_GAIN[NCH] = {1.0f, 0.75f, 0.8f, 0.6f};
     static const float PAN[NCH] = {0.0f, -0.08f, 0.12f, 0.28f};
     const int dlyN = (int)dlyL.size();
@@ -529,6 +546,8 @@ void Engine::process(float *Lo, float *Ro, int n, const Transport &t)
                 x = o;
             }
         }
+        gRev += gA * (revMixT - gRev); gDly += gA * (dlyMixT - gDly); gDk += gA * (dkT - gDk); gVol += gA * (volT - gVol);
+        const float revMix = gRev, dlyMix = gDly, dk = gDk, vol = gVol;
         float oL = dryL + eL * dlyMix + wl * revMix;
         float oR = dryR + eR * dlyMix + wr * revMix;
         /* the master: drive, volume, a soft ceiling; no DC */

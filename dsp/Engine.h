@@ -74,8 +74,8 @@ class Engine
 {
 public:
     void prepare(float sampleRate);
-    void setParam(int p, float v) { param[p] = v; }
-    float getParam(int p) const { return param[p]; }
+    void setParam(int p, float v) { paramT[p] = v; }
+    float getParam(int p) const { return paramT[p]; }
     void process(float *L, float *R, int n, const Transport &t);
 
     /* a hit from the pads or MIDI: the channel plays; while its REC is on, the looper keeps it */
@@ -93,6 +93,8 @@ public:
 
 private:
     float sr = 48000.0f, param[NPARAM] = {};
+    float paramT[NPARAM] = {};   /* what the knobs ask for: param glides there, slice by slice (no click when a knob jumps) */
+    void processSlice(float *Lo, float *Ro, int n, const Transport &t);
     Patch patch;
     /* the voices */
     struct Shaper {
@@ -148,6 +150,7 @@ private:
     std::vector<float> dlyL, dlyR;
     int dlyW = 0;
     float dlyTimeS = 0.3f;
+    float gRev = -1.0f, gDly = 0.0f, gDk = 1.0f, gVol = 0.0f;   /* the master's levels, glided (no click when a knob jumps) */
     struct Comb {
         std::vector<float> b;
         int i = 0;

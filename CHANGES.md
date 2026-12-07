@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- New: Cmd/Ctrl-click a knob and type its value (Enter sets it, Esc or a click elsewhere cancels).
+- Fix: no more click when you turn a knob fast or a preset/automation jumps it - every knob now glides over a few milliseconds (drive, levels, room and delay amount, master).
 
 ## 0.2.6
 <!-- no-announce -->

@@ -62,5 +62,6 @@ private:
 private:
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
     swtd::Tips tips { this, "pilsner-23", kTips };
+    swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "pilsner-23" };
 };
