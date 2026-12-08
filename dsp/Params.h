@@ -14,6 +14,7 @@ enum Ch { CH_BD, CH_BASS, CH_SD, CH_HH, NCH };
 extern const char *const CH_NAME[NCH];
 extern const char *const CH_SHORT[NCH];
 extern const int CH_NOTE[NCH];
+extern const int CH_GM[NCH];             /* the General MIDI drum notes: kick, low tom (the bass), snare, closed hat */
 
 enum Param {
     /* BD: a sine with a pitch sweep, its click and drive */

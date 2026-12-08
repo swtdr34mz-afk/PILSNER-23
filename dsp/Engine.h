@@ -77,6 +77,11 @@ public:
     void setParam(int p, float v) { paramT[p] = v; }
     float getParam(int p) const { return paramT[p]; }
     void process(float *L, float *R, int n, const Transport &t);
+    /* OUTS: a channel's own output (mono, after VOLUME), or null; sepOnly: such a channel leaves the main mix (SPLIT,
+       its sends stay: the echo and the reverb on the main out); sepAt: where in sep[] this process call starts */
+    float *sep[NCH] = {};
+    bool sepOnly = false;
+    int sepAt = 0, sepPos = 0;
 
     /* a hit from the pads or MIDI: the channel plays; while its REC is on, the looper keeps it */
     void hit(int ch, float vel);

@@ -91,7 +91,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PilsnerProcessor::createLayo
 }
 
 PilsnerProcessor::PilsnerProcessor()
-    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor(buses()),
       apvts(*this, nullptr, "PILSNER23", createLayout()), engine(std::make_unique<Engine>())
 {
     for (int p = 0; p < NPARAM; ++p)
@@ -308,10 +308,26 @@ void PilsnerProcessor::hit(int ch, float vel)
 }
 
 /* ----------------------------------------------------------------------------- the audio */
+/* the main output and, switched off until the host turns them on, a stereo output for each channel */
+juce::AudioProcessor::BusesProperties PilsnerProcessor::buses()
+{
+    auto b = BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true);
+    for (int c = 0; c < NCH; ++c)
+        b = b.withOutput(juce::String(CH_NAME[c]) + " Out", juce::AudioChannelSet::stereo(), false);
+    return b;
+}
+
 bool PilsnerProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 {
     auto o = layouts.getMainOutputChannelSet();
-    return o == juce::AudioChannelSet::stereo() || o == juce::AudioChannelSet::mono();
+    if (o != juce::AudioChannelSet::stereo() && o != juce::AudioChannelSet::mono())
+        return false;
+    for (int b = 1; b < layouts.outputBuses.size(); ++b) {
+        auto s = layouts.getChannelSet(false, b);
+        if (!s.isDisabled() && s != juce::AudioChannelSet::stereo() && s != juce::AudioChannelSet::mono())
+            return false;
+    }
+    return true;
 }
 
 void PilsnerProcessor::prepareToPlay(double sampleRate, int)
@@ -332,7 +348,7 @@ void PilsnerProcessor::handleMidi(const juce::MidiMessage &m)
     if (!m.isNoteOn())
         return;
     for (int c = 0; c < NCH; ++c)
-        if (m.getNoteNumber() == CH_NOTE[c]) {
+        if (m.getNoteNumber() == noteOf(c)) {
             engine->hit(c, (float)m.getVelocity() / 127.0f);
             padFlash[c] = juce::Time::getMillisecondCounter() + 90;
         }
@@ -362,6 +378,10 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
         }
     if (wrapperType == wrapperType_Standalone)
         hostPlay = false;
+    if (dawMode.load()) {                        /* (DAW: the loops quiet, the notes play the channels) */
+        hostPlay = false;
+        internalPlay.store(false);
+    }
     if (hostPlay) {
         t.playing = true;
         t.ppq = hostPpq;
@@ -377,8 +397,23 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
     hostPlaying.store(hostPlay);
     bpmNow.store((float)t.bpm);
 
-    float *L = buffer.getWritePointer(0);
-    float *R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    auto mainOut = getBusBuffer(buffer, false, 0);
+    float *L = mainOut.getWritePointer(0);
+    float *R = mainOut.getNumChannels() > 1 ? mainOut.getWritePointer(1) : nullptr;
+    /* OUTS: MIX - every channel in the main mix, the own outputs silent (a host that sums them, like Logic's
+       collapsed multi-output channel, would play them twice); SPLIT - a channel whose output is on goes there only */
+    for (int c = 0; c < NCH; ++c) {
+        e.sep[c] = nullptr;
+        if (c + 1 < getBusCount(false) && getBus(false, c + 1)->isEnabled()) {
+            auto o = getBusBuffer(buffer, false, c + 1);
+            if (o.getNumChannels() > 0) {
+                o.clear();
+                if (splitOuts.load()) e.sep[c] = o.getWritePointer(0);
+            }
+        }
+    }
+    e.sepOnly = splitOuts.load();
+    e.sepAt = 0;
     const double spb = t.bpm / 60.0 / getSampleRate();
     const juce::SpinLock::ScopedTryLockType lk(lock);
     if (!lk.isLocked()) {
@@ -410,6 +445,7 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
             if (pos > at) {
                 Transport seg = t;
                 seg.ppq = t.ppq + at * spb;
+                e.sepAt = at;
                 e.process(L + at, R ? R + at : nullptr, pos - at, seg);
                 at = pos;
             }
@@ -418,13 +454,19 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
         if (at < n) {
             Transport seg = t;
             seg.ppq = t.ppq + at * spb;
+            e.sepAt = at;
             e.process(L + at, R ? R + at : nullptr, n - at, seg);
         }
     }
     if (t.playing && !hostPlay)
         internalPpq += n * spb;
-    for (int c = 2; c < buffer.getNumChannels(); ++c)
-        buffer.clear(c, 0, n);
+    /* a channel's own output: its sound on both sides (the outputs not in use stay silent: cleared above) */
+    for (int c = 0; c < NCH; ++c)
+        if (e.sep[c] != nullptr) {
+            auto o = getBusBuffer(buffer, false, c + 1);
+            for (int k = 1; k < o.getNumChannels(); ++k)
+                o.copyFrom(k, 0, o, 0, 0, n);
+        }
     for (int c = 0; c < NCH; ++c) {
         envNow[c].store(e.envNow[c].load());
         loopPhase[c].store(e.loopPhase[c].load());
@@ -442,6 +484,9 @@ void PilsnerProcessor::getStateInformation(juce::MemoryBlock &destData)
     for (int c = 0; c < NCH; ++c)
         xml->setAttribute("loop" + juce::String(c + 1), loopToString(loopCopy(c)));
     xml->setAttribute("preset", currentPreset.load());
+    xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
+    xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
+    xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiScaleSet", uiScaleSet.load());
     copyXmlToBinary(*xml, destData);
@@ -456,7 +501,10 @@ void PilsnerProcessor::setStateInformation(const void *data, int sizeInBytes)
     Loop l[NCH];
     for (int c = 0; c < NCH; ++c)
         l[c] = loopFromString(xml->getStringAttribute("loop" + juce::String(c + 1)));
-    for (const char *a : {"cables", "loop1", "loop2", "loop3", "loop4"})
+    splitOuts = xml->getStringAttribute("outs", "MIX") == "SPLIT";
+    gmMap = xml->getStringAttribute("midimap", "OLD") == "GM";   /* (a project from before keeps the old map) */
+    dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
+    for (const char *a : {"cables", "loop1", "loop2", "loop3", "loop4", "outs", "midimap", "mode"})
         xml->removeAttribute(a);
     if (xml->hasAttribute("uiScale")) {
         uiScale = (float)xml->getDoubleAttribute("uiScale", 0.7);

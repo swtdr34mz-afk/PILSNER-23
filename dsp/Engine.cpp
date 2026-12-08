@@ -334,6 +334,7 @@ void Engine::process(float *Lo, float *Ro, int n, const Transport &t)
             param[p] = PARAMS[p].steps == 0 ? param[p] + (paramT[p] - param[p]) * a : paramT[p];
         Transport ts = t;
         ts.ppq = t.ppq + (double)o * t.bpm / 60.0 / (double)sr;
+        sepPos = sepAt + o;
         processSlice(Lo + o, Ro + o, m, ts);
     }
 }
@@ -501,6 +502,11 @@ void Engine::processSlice(float *Lo, float *Ro, int n, const Transport &t)
         /* ---- the mix, the sends */
         float dryL = 0.0f, dryR = 0.0f, send = 0.0f;
         for (int c = 0; c < NCH; ++c) {
+            float sd0 = param[P_BD_SEND + 6 * c];
+            if (sep[c] != nullptr) {          /* (OUTS: the channel dry on its own output, VOLUME with it) */
+                sep[c][sepPos + i] = std::tanh(sum[c] * gVol);
+                if (sepOnly) { send += sum[c] * sd0 * sd0; continue; }
+            }
             dryL += sum[c] * (1.0f - PAN[c]);
             dryR += sum[c] * (1.0f + PAN[c]);
             float sd = param[P_BD_SEND + 6 * c];

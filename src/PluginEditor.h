@@ -30,7 +30,7 @@ public:
     std::function<void(float)> onSize;           /* A- / A+ */
 
 private:
-    enum { B_PREV, B_NEXT, B_PRESET, B_SAVE, B_SMALLER, B_BIGGER, NB };
+    enum { B_PREV, B_NEXT, B_PRESET, B_SAVE, B_SMALLER, B_BIGGER, B_SETUP, NB };
     juce::Rectangle<float> box(int b) const;
     void timerCallback() override;
     void presetMenu();
