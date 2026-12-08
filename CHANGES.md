@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-[minor] New: individual outputs - BD, BASS, SNARE and HATS each get a stereo output of their own (switch them on in your DAW). And SETUP in the top bar: MODE DAWLESS (the loops play) or DAW (they stay quiet, your DAW plays the channels by MIDI notes), OUTS MIX or SPLIT (a channel with its own output plays only there; the echo and reverb stay on the main out), MIDI notes in the General MIDI map (36, 41, 38, 42; older projects keep 36-39). (Thanks Manu Mistral and Mywpmusic for the ideas!)
+
+## 0.3.0
+ New: individual outputs - BD, BASS, SNARE and HATS each get a stereo output of their own (switch them on in your DAW). And SETUP in the top bar: MODE DAWLESS (the loops play) or DAW (they stay quiet, your DAW plays the channels by MIDI notes), OUTS MIX or SPLIT (a channel with its own output plays only there; the echo and reverb stay on the main out), MIDI notes in the General MIDI map (36, 41, 38, 42; older projects keep 36-39). (Thanks Manu Mistral and Mywpmusic for the ideas!)
 
 ## 0.2.7
 - New: Cmd/Ctrl-click a knob and type its value (Enter sets it, Esc or a click elsewhere cancels).
