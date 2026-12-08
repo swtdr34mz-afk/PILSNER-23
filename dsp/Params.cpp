@@ -9,6 +9,7 @@ namespace pl
 const char *const CH_NAME[NCH] = {"BD", "BASS", "SNARE", "HATS"};
 const char *const CH_SHORT[NCH] = {"BD", "BS", "SD", "HH"};
 const int CH_NOTE[NCH] = {36, 37, 38, 39};
+const int CH_GM[NCH] = {36, 41, 38, 42};
 
 const float LEN_BEATS[NLEN] = {1, 2, 3, 4, 5, 6, 7, 8, 12, 16};
 const char *const LEN_NAME[NLEN] = {"1", "2", "3", "4", "5", "6", "7", "8", "12", "16"};

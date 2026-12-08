@@ -65,6 +65,12 @@ public:
     void setInternalPlay(bool on) { internalPlay.store(on); }
     bool internalPlaying() const { return internalPlay.load(); }
     std::atomic<bool> hostPlaying{false};
+    /* the drum update: OUTS (MIX: every channel in the main mix, the own outputs silent; SPLIT: a channel with its
+       own output only there), the MIDI map (GM, or the old 36..39), DAWLESS (the loops play) or DAW (they stay quiet,
+       the DAW plays the channels by notes) */
+    std::atomic<bool> splitOuts{false}, gmMap{true}, dawMode{false};
+    int noteOf(int c) const { return gmMap.load() ? pl::CH_GM[c] : pl::CH_NOTE[c]; }
+    static BusesProperties buses();
 
     /* the panel's state (kept while it is closed) */
     std::atomic<float> uiScale{0.7f};

@@ -12,7 +12,7 @@ const juce::Colour YELLOW(0xffe0382c), AMBER(0xffffa11c);
 
 juce::Rectangle<float> Bar::box(int b) const
 {
-    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 430}, {552, 90}, {1486, 46}, {1540, 46}};
+    static const float X[NB][2] = {{14, 40}, {60, 40}, {110, 430}, {552, 90}, {1486, 46}, {1540, 46}, {1316, 80}};
     return {X[b][0], 7.0f, X[b][1], (float)H - 14.0f};
 }
 
@@ -60,7 +60,8 @@ void Bar::paint(juce::Graphics &g)
         g.setColour(juce::Colour(0xffeae2d2));
         g.setFont(font(17.0f, true));
         juce::String t = b == B_PREV ? juce::String::fromUTF8("\xe2\x97\x80") : b == B_NEXT ? juce::String::fromUTF8("\xe2\x96\xb6")
-                         : b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : "A+";
+                         : b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : b == B_BIGGER ? "A+"
+                         : (proc.dawMode.load() ? "SETUP: DAW" : "SETUP");
         g.drawFittedText(t, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
     g.setColour(YELLOW);
@@ -69,7 +70,7 @@ void Bar::paint(juce::Graphics &g)
     g.drawText("SIZE", juce::Rectangle<float>(1410, 0, 66, (float)H), juce::Justification::centredRight);
     g.setColour(juce::Colour(0xff8f8676));
     g.setFont(font(13.0f, false));
-    g.drawText(juce::String::fromUTF8("click a section's name to zoom in  \xc2\xb7  drag from an OUT to an IN to patch"), juce::Rectangle<float>(760, 0, 600, (float)H), juce::Justification::centredLeft);
+    g.drawText(juce::String::fromUTF8("click a section's name to zoom in  \xc2\xb7  drag from an OUT to an IN to patch"), juce::Rectangle<float>(760, 0, 548, (float)H), juce::Justification::centredLeft);
 }
 
 void Bar::presetMenu()
@@ -136,6 +137,26 @@ void Bar::mouseDown(const juce::MouseEvent &e)
     case B_PRESET: presetMenu(); break;
     case B_SAVE: saveDialog(); break;
     case B_SMALLER: if (onSize) onSize(-0.1f); break;
+    case B_SETUP: {   /* the drum update's settings: MODE, OUTS, the MIDI map (each kept with the project) */
+        juce::PopupMenu m;
+        m.addSectionHeader("MODE");
+        m.addItem(1, "DAWLESS - the loops play", true, !proc.dawMode.load());
+        m.addItem(2, "DAW - the DAW plays the channels by notes", true, proc.dawMode.load());
+        m.addSectionHeader("OUTS");
+        m.addItem(3, "MIX - every channel in the main output", true, !proc.splitOuts.load());
+        m.addItem(4, "SPLIT - a channel with its own output only there", true, proc.splitOuts.load());
+        m.addSectionHeader("MIDI NOTES");
+        m.addItem(5, "General MIDI (BD 36, bass 41, snare 38, hats 42)", true, proc.gmMap.load());
+        m.addItem(6, "Old map (36 - 39)", true, !proc.gmMap.load());
+        juce::Component::SafePointer<Bar> self(this);
+        m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(box(B_SETUP).toNearestInt())), [self](int r) {
+            if (self == nullptr || r <= 0) return;
+            auto &p = self->proc;
+            if (r <= 2) p.dawMode = r == 2; else if (r <= 4) p.splitOuts = r == 4; else p.gmMap = r == 5;
+            self->repaint();
+        });
+        break;
+    }
     case B_BIGGER: if (onSize) onSize(0.1f); break;
     default: break;
     }
