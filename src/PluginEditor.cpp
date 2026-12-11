@@ -195,6 +195,7 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     };
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    help.withManual(kManual, juce::String::fromUTF8("PILSNER-23"));
     addAndMakeVisible(help);
     help.place(0.88f, 0.023f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
