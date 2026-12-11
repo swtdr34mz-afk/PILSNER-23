@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdFolder.h"
 
 using namespace pl;
 
@@ -197,7 +198,7 @@ bool PilsnerProcessor::presetEdited()
 
 juce::File PilsnerProcessor::presetFolder()
 {
-    return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("PILSNER-23").getChildFile("Presets");
+    return swtd::folder::of("PILSNER-23").getChildFile("Presets");
 }
 
 void PilsnerProcessor::loadUserPresets()
