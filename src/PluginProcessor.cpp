@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
 #include "PluginProcessor.h"
+#include "SwtdLink.h"
 #include "PluginEditor.h"
 #include "SwtdFolder.h"
 
@@ -490,6 +491,19 @@ void PilsnerProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("uiScaleSet", uiScaleSet.load());
+    {                                            /* SWTD Link: D4WN reads the voices and their knobs from here */
+        static const char *const words[] = {"bd sh1","bs sh2","sd sh3","hh sh4"};
+        std::vector<swtd::link::Voice> vs;
+        for (int i = 0; i < NCH; ++i) {
+            swtd::link::Voice v;
+            v.name = CH_NAME[i];
+            v.note = noteOf(i);
+            v.params = swtd::link::knobs(*this, juce::StringArray::fromTokens(words[i], " ", ""));
+            vs.push_back(v);
+        }
+        swtd::link::write(*xml, vs, "mode", "DAW");
+        
+    }
     copyXmlToBinary(*xml, destData);
 }
 
