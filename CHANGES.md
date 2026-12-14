@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: presets you moved or deleted (e.g. the Legacy folder) no longer come back on the next start or update. <!-- no-announce -->
 
 ## 0.3.6
 - SWTD Link: in the D4WN DAW the step rack names its lanes after the four channels, locks their own knobs per lane and switches the machine to DAW mode <!-- no-announce -->
