@@ -197,7 +197,8 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     help.withManual(kManual, juce::String::fromUTF8("PILSNER-23"));
     addAndMakeVisible(help);
-    help.place(0.88f, 0.023f, 0.016f);
+    help.kofiSide(-1);   /* Ko-fi left of the ?, the pair just left of SETUP */
+    help.place(0.805f, 0.023f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -215,7 +216,7 @@ PilsnerEditor::~PilsnerEditor()
 
 void PilsnerEditor::resized()
 {
-    help.place(0.88f, 0.023f, 0.016f);
+    help.place(0.805f, 0.023f, 0.016f);
     float s = (float)getWidth() / (float)plui::Panel::W;
     int barH = (int)std::lround(plui::Bar::H * s);
     bar.setTransform(juce::AffineTransform::scale(s));
