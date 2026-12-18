@@ -6,12 +6,16 @@
  * channel's REC on, go into its looper). The loopers run on the host's transport; with the host stopped (and in the
  * standalone app) on the panel's own clock, started and stopped with RUN. */
 #pragma once
+#include <memory>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "Engine.h"
 
 class PilsnerProcessor : public juce::AudioProcessor
 {
+public:
+    std::shared_ptr<void> uiKeep;   /* (the editor's drawn parts, see createEditor) */
+private:
 public:
     PilsnerProcessor();
     ~PilsnerProcessor() override = default;
