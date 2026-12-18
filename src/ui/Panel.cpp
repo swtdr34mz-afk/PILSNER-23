@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
 #include "Panel.h"
+#include "../SwtdGesture.h"
 #include "Render.h"
 #include "BinaryData.h"
 #include <cmath>
@@ -266,7 +267,7 @@ struct Panel::Knob : juce::Component
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         float stepSize = steps > 1 ? 1.0f / (float)(steps - 1) : 0.05f;
-        float v = juce::jlimit(0.0f, 1.0f, value + (w.deltaY > 0 ? stepSize : -stepSize) * (steps > 1 ? 1.0f : std::fabs(w.deltaY) * 4.0f));
+        float v = juce::jlimit(0.0f, 1.0f, value + ((swtd::wheelSteps(this, w) * stepSize)) * (steps > 1 ? 1.0f : std::fabs(w.deltaY) * 4.0f));
         att->setValueAsCompleteGesture(param->convertFrom0to1(v));
     }
 };
