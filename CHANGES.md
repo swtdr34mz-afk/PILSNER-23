@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The toggle switches show their position clearly: the lever leans further over, and the name of the selected setting lights up beside it (LFO SHAPE, QUANTIZE, BITS, HAT / CYMB, CYCLE)
 
 ## 1.3
 - Preset 7 (FASS OHNE BODEN) no longer loops kick and snare on its own - it plays from its loops now, and stops when the song stops

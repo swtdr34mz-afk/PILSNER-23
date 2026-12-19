@@ -276,6 +276,13 @@ struct Panel::Knob : juce::Component
 /* A bat-handle toggle switch, seen from above: its hex nut and washer, the chromed lever leaning up, down or (three
  * positions) standing straight. A click on its upper or lower half moves it there; a three-way one, on its middle,
  * to the middle. */
+static bool proc_param_id_matches(juce::RangedAudioParameter *p, int i)
+{
+    if (auto *wid = dynamic_cast<juce::HostedAudioProcessorParameter *>(p))
+        return wid->getParameterID() == PARAMS[i].id;
+    return false;
+}
+
 struct Panel::Switch : juce::Component
 {
     juce::RangedAudioParameter *param;
@@ -285,7 +292,12 @@ struct Panel::Switch : juce::Component
     static constexpr float SIZE = 1.2f;            /* (the traced switch drawn a fifth larger than modelled) */
     Switch(juce::RangedAudioParameter *p, int positions, float cx, float cy, uint32_t sd) : param(p), n(positions), seed(sd)
     {
-        setBounds(juce::Rectangle<float>(cx - 24.0f, cy - 32.0f, 48.0f, 64.0f).getSmallestIntegerContainer());
+        sw = {cx, cy};
+        for (int i = 0; i < NPARAM; ++i)
+            if (proc_param_id_matches(p, i))
+                pidx = i;
+        /* (wide enough to light the position's name printed to its right) */
+        setBounds(juce::Rectangle<float>(cx - 24.0f, cy - 32.0f, 76.0f, 64.0f).getSmallestIntegerContainer());
         att = std::make_unique<juce::ParameterAttachment>(*param, [this](float v) {
             pos = juce::jlimit(0, n - 1, (int)std::lround(param->convertTo0to1(v) * (float)(n - 1)));
             repaint();
@@ -300,9 +312,29 @@ struct Panel::Switch : juce::Component
             shownScale = want;
         const int variant = (int)(seed % 3u);
         auto &img = picture(shownScale, pos, n, variant);
-        auto c = getLocalBounds().toFloat().getCentre();
+        auto c = sw - getPosition().toFloat();
         g.drawImage(img, juce::Rectangle<float>(40.0f * SIZE, 54.0f * SIZE).withCentre(c.translated(0.0f, 5.0f * SIZE)));
+        /* the position it is in: its printed name lit (white over the black print), a small mark before it */
+        const auto *choices = PARAMS[pidx].choices;
+        if (choices != nullptr) {
+            const float sx = sw.x - (float)getX(), sy = sw.y - (float)getY();
+            float ly = n == 3 ? (pos == 0 ? sy - 11.0f : (pos == 1 ? sy + 3.0f : sy + 17.0f)) : (pos == 0 ? sy - 11.0f : sy + 17.0f);
+            float lx = sx + (n == 3 && pos == 1 ? 28.0f : 27.0f);
+            juce::String t = choices[n == 3 ? pos : (pos == 0 ? 0 : PARAMS[pidx].steps - 1)];
+            /* (drawn as the print is, so it lies exactly over it) */
+            text(g, t, lx + 0.6f, ly + 0.8f, 9.5f, juce::Colours::black.withAlpha(0.35f), true, 40.0f);
+            text(g, t, lx, ly, 9.5f, juce::Colour(0xfff6f1e6), true, 40.0f);
+            float tw = juce::jmin(36.0f, juce::GlyphArrangement::getStringWidth(font(13.0f, true), t));
+            g.fillEllipse(juce::Rectangle<float>(3.4f, 3.4f).withCentre({lx - tw * 0.5f - 4.5f, ly}));
+        }
     }
+    bool hitTest(int x, int y) override
+    {
+        /* (the switch itself takes the clicks, not the names beside it) */
+        return std::fabs((float)x - (sw.x - (float)getX())) < 24.0f && std::fabs((float)y - (sw.y - (float)getY())) < 32.0f;
+    }
+    juce::Point<float> sw;
+    int pidx = 0;
     float shownScale = 0.0f;
     juce::SharedResourcePointer<Shared> shared;
     const juce::Image &picture(float sc, int position, int positions, int variant)
@@ -1354,7 +1386,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         for (auto *k : knobs)
             ringAt(k->getBounds().toFloat().getCentre(), k->d * 0.5f, 0.3f);
         for (auto *sw : switches)
-            ringAt(sw->getBounds().toFloat().getCentre(), 7.6f * Switch::SIZE, 0.16f);
+            ringAt(sw->sw, 7.6f * Switch::SIZE, 0.16f);
     }
     auto metal = juce::Rectangle<float>(dfui::WOOD, 0.0f, (float)W - 2.0f * dfui::WOOD, (float)H);
     dfui::drawScratches(g, metal, 80, 4321u, true);
@@ -1409,7 +1441,7 @@ std::vector<juce::Rectangle<float>> Panel::controlBounds() const
     for (auto *k : knobs)
         v.push_back(juce::Rectangle<float>(k->d, k->d).withCentre(k->getBounds().toFloat().getCentre()));
     for (auto *s : switches)
-        v.push_back(juce::Rectangle<float>(24.0f, 40.0f).withCentre(s->getBounds().toFloat().getCentre()));
+        v.push_back(juce::Rectangle<float>(24.0f, 40.0f).withCentre(s->sw));
     for (auto *b : buttons)
         v.push_back(juce::Rectangle<float>(b->w, b->h).withCentre(b->getBounds().toFloat().getCentre()));
     for (auto *p : pads)
