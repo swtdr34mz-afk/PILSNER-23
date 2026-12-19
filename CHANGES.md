@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The save window closes after SAVE: it no longer stays on screen
 
 ## 1.4
 - The toggle switches show their position clearly: the lever leans further over, and the name of the selected setting lights up beside it (LFO SHAPE, QUANTIZE, BITS, HAT / CYMB, CYCLE)
