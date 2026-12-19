@@ -1072,7 +1072,7 @@ juce::Image renderToggle(float sc, int position, int positions, int variant, juc
     s.panel = {panelUnder.getFloatRed(), panelUnder.getFloatGreen(), panelUnder.getFloatBlue()};
     /* the lever: up (-y on the panel), down, or (three positions) straight */
     float lean = positions == 3 ? (position == 0 ? -1.0f : (position == 1 ? 0.0f : 1.0f)) : (position == 0 ? -1.0f : 1.0f);
-    const float th = 0.42f * lean + 0.015f * (float)(variant - 1), len = 15.5f;
+    const float th = 0.62f * lean + 0.015f * (float)(variant - 1), len = 15.5f;   /* (leaning well over: its position reads at a glance) */
     s.a = v3(0.0f, 0.0f, 5.2f);
     s.b = add3(s.a, v3(0.012f * (float)(variant - 1) * len, std::sin(th) * len, std::cos(th) * len));
     /* the view: from above, a little from the front (a point at height h shows h * 0.5 further up) */
