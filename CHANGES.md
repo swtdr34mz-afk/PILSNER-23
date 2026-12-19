@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.3
 - Preset 7 (FASS OHNE BODEN) no longer loops kick and snare on its own - it plays from its loops now, and stops when the song stops
 
 ## 1.2
