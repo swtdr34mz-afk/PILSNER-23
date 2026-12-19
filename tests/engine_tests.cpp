@@ -230,6 +230,25 @@ int main()
         if (!empty)
             CHECK(p2 > 0.1f, "%s: silent (%.3f)\n", pr.name, p2);
         std::printf("%-20s peak %.3f\n", pr.name, p2);
+        /* stopped, nothing plays by itself: a preset never loops or drones on its own (picked while the host is stopped) */
+        {
+            Engine s;
+            s.prepare(48000.0f);
+            for (int i = 0; i < NPARAM; ++i)
+                s.setParam(i, v[i]);
+            s.setPatch(p);
+            for (int c = 0; c < NCH && c < (int)pr.loops.size(); ++c)
+                for (auto &h : pr.loops[(size_t)c])
+                    s.loops[c].add(h.first, h.second);
+            Transport st;
+            st.bpm = pr.tempo;
+            std::vector<float> SR;
+            auto SL = run(s, 48000 * 3, st, 480, &SR);
+            float late = 0.0f;
+            for (size_t i = 48000 * 2; i < SL.size(); ++i)
+                late = std::max(late, std::max(std::fabs(SL[i]), std::fabs(SR[i])));
+            CHECK(late < 0.01f, "%s: sounds on its own while stopped (%.3f)\n", pr.name, late);
+        }
     }
 
     /* clicks: every knob jumped while drums ring (each one up and down from its default). Measured as the hiss

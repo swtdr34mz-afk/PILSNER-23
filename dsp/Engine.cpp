@@ -630,10 +630,11 @@ const std::vector<Preset> &factoryPresets()
          {{S_CLK16, D_TRIG4, 1}, {S_LFO, D_FM3, 2}},
          {grid({0, 1, 2, 3}), grid({0.5f, 1.5f, 2.5f, 3.5f}, 0.9f), grid({1, 3}), {}}},
         {"FASS OHNE BODEN", 132.0f,
-         {{P_SH1_CYCLE, 1.0f}, {P_SH1_DECAY, 0.4f}, {P_BD_TUNE, 0.5f}, {P_BD_PUNCH, 0.2f}, {P_SH3_CYCLE, 1.0f},
+         /* (no CYCLE: a cycling kick and snare ran on by themselves, even with the host stopped - now they roll from loops) */
+         {{P_SH1_DECAY, 0.4f}, {P_BD_TUNE, 0.5f}, {P_BD_PUNCH, 0.2f},
           {P_SH3_DECAY, 0.5f}, {P_SD_SEND, 0.6f}, {P_DLY_MIX, 0.45f}, {P_DLY_FDBK, 0.6f}, {P_WR_CHAOS, 0.6f}},
          {{S_WR_CV1, D_FM1, 3}, {S_ENV1, D_FM3, 5}, {S_WR_G1, D_TRIG4, 1}, {S_CLK8T, D_WR_CLK, 0}},
-         {{}, grid({0, 1.5f, 3.0f}, 0.8f), {}, {}}},
+         {grid({0, 0.75f, 1.5f, 2.0f, 2.75f, 3.5f}), grid({0, 1.5f, 3.0f}, 0.8f), grid({1, 3, 3.75f}, 0.85f), {}}},
         {"LEERES GLAS", 120.0f, {}, {}, {{}, {}, {}, {}}},
     };
     return P;
