@@ -6,7 +6,7 @@ Klang, Parameter-IDs, Presets, Kabel und Loops sind unverändert.
 
 - `tools/parts/render_parts.py` (Blender Cycles, `pip install bpy`) rendert Regler, Pins, Kippschalter, Stahltasten, LEDs und
   Klemmen; `pack_parts.py` legt sie nach `res/parts`. Nichts davon von Hand zeichnen.
-- `src/ui/Look.*`: Farben (DARK GREEN als Standard, GRAPHITE, MINT, WHITE; hell war zu hell), Lack und schwarzer Rahmen (`renderPanel`), Zeichnen der Teile. Weiße Regler und Pins
+- `src/ui/Look.*`: Farben (GRAPHITE als Standard, DARK GREEN, MINT, WHITE; der helle Stand war zu hell), Lack und schwarzer Rahmen (`renderPanel`), Zeichnen der Teile. Weiße Regler und Pins
   gibt es in 5 x 3 Blickwinkeln, schwarze Regler in 31 Stellungen (dazwischen übergeblendet), Klemmen in 24 Richtungen
   (schwarz + weiß gerendert, daraus jede Kabelfarbe).
 - `src/ui/Panel.cpp`: Raster ganz oben (`ROW`, `COL`, `sections()`, `controls()`, `pins()`); Teile nur dort setzen.

@@ -28,7 +28,7 @@ juce::File Shared::skinFile()
 int Shared::readSkin()
 {
     auto f = skinFile();
-    return f.existsAsFile() ? juce::jlimit(0, look::NSKIN - 1, f.loadFileAsString().trim().getIntValue()) : (int)look::DARK_GREEN;
+    return f.existsAsFile() ? juce::jlimit(0, look::NSKIN - 1, f.loadFileAsString().trim().getIntValue()) : (int)look::GRAPHITE;
 }
 void Shared::setSkin(int s)
 {

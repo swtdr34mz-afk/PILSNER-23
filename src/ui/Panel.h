@@ -26,7 +26,7 @@ struct Shared {
     juce::Typeface::Ptr semi, bold;
     look::Parts parts;
     juce::Image logo;
-    int skin = look::DARK_GREEN;               /* (kept for all instances, in colour.txt beside the window's size) */
+    int skin = look::GRAPHITE;               /* (kept for all instances, in colour.txt beside the window's size) */
     bool faintCables = false;
     void setSkin(int s);
 
