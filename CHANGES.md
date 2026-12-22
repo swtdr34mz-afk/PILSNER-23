@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 2.0
 - The classic red panel is back, and it is the one you see when you open the plugin
 - The new panel stays as an option: flip the CLASSIC / NEW toggle at the bottom right. Your choice is remembered, and sound, patches and presets are the same on both
 - Everything fixed in 1.9 works on both panels: cleaner automation moves, cables that keep their colour, safe menus
