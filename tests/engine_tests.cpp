@@ -64,8 +64,57 @@ static long onset(const std::vector<float> &v, size_t a, float th)
     return -1;
 }
 
+/* the level at one frequency, over 65536 samples */
+static double levelAt(const float *x, double hz, double sr)
+{
+    double re = 0, im = 0;
+    for (int i = 0; i < 65536; ++i) {
+        double w = 0.5 - 0.5 * std::cos(6.283185307 * i / 65536.0), a = 6.283185307 * hz * i / sr;
+        re += w * x[i] * std::cos(a);
+        im += w * x[i] * std::sin(a);
+    }
+    return std::sqrt(re * re + im * im);
+}
+
 int main()
 {
+    /* ---- the hats' squares: nothing folded back between their partials (naive: a hiss 12 dB below them) */
+    {
+        Engine e;
+        e.prepare(48000.0f);
+        dry(e);
+        e.setParam(P_HH_METAL, 1.0f);
+        e.setParam(P_HH_TUNE, 0.5f);
+        e.setParam(P_SH4_SUSTAIN, 0.5f);
+        e.setParam(P_DRIVE, 0.0f);
+        e.hit(CH_HH, 1.0f);
+        auto L = run(e, 48000 + 65536, Transport());
+        static const double HF[6] = {205.3, 304.4, 369.6, 522.7, 540.0, 800.0};
+        double worst = -200.0, at = 0.0, top = 0.0;
+        for (int k = 3; k < 9; k += 2)
+            top = std::max(top, levelAt(L.data() + 48000, 800.0 * k, 48000.0));
+        for (double f : HF)
+            for (int h = 1; h < 400; h += 2) {       /* where a naive square's partials would come back */
+                double x = std::fmod(h * f, 48000.0);
+                x = x > 24000.0 ? 48000.0 - x : x;
+                if (h * f < 24000.0 || x < 2000.0 || x > 12000.0 || h > 121)
+                    continue;
+                bool real = false;
+                for (double g : HF) {
+                    double q = x / g;
+                    int o = 2 * (int)std::lround((q - 1.0) / 2.0) + 1;
+                    real = real || std::fabs(x - o * g) < 12.0;
+                }
+                if (real)
+                    continue;
+                double db = 20.0 * std::log10(levelAt(L.data() + 48000, x, 48000.0) / top + 1e-12);
+                if (db > worst)
+                    worst = db, at = x;
+            }
+        std::printf("hats: the loudest folded overtone %.1f dB (%.0f Hz)\n", worst, at);
+        CHECK(worst < -34.0, "the hats alias: %.1f dB at %.0f Hz\n", worst, at);
+    }
+
     /* ---- each channel, at three rates: it sounds, it ends, it stays finite */
     for (float sr : {44100.0f, 48000.0f, 96000.0f})
         for (int c = 0; c < NCH; ++c) {
