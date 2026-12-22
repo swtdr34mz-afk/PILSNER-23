@@ -68,15 +68,20 @@ juce_add_plugin(Pilsner
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "PILSNER-23 uses Bluetooth to connect Bluetooth MIDI keyboards and controllers.")
 
+# the fonts, the maker's logo, the parts rendered in 3D (tools/parts)
+file(GLOB PILSNER23_PARTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/res/parts/*.png")
 juce_add_binary_data(PilsnerData SOURCES
-    fonts/FiraSans-SemiBold.ttf
-    fonts/FiraSans-Bold.ttf)
+    fonts/Orbitron-SemiBold.ttf
+    fonts/Orbitron-Bold.ttf
+    res/logo.jpg
+    ${PILSNER23_PARTS})
 
 set(PILSNER23_SOURCES
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Panel.cpp
     src/ui/Render.cpp
+    src/ui/Look.cpp
     dsp/Engine.cpp
     dsp/Params.cpp)
 target_sources(Pilsner PRIVATE ${PILSNER23_SOURCES})

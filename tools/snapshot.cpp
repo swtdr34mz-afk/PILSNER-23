@@ -3,7 +3,7 @@
 /* A picture of the editor (a PNG), without a window: for checking the panel's drawing - and the plugin's basics on
  * the way: it plays, its state (knobs, cables, loops) is saved and loaded again, and nothing on the panel lies on top
  * of something else (the check lists every overlap; none: it passes).
- *   PilsnerShot out.png [scale] [preset] */
+ *   PilsnerShot out.png [scale] [preset] [colour: 0 mint, 1 white] [zoomed section, -1: none] */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
@@ -61,6 +61,12 @@ int main(int argc, char **argv)
         std::printf("overlap check: %s (%d)\n", ov.empty() ? "passed" : "FAILED", (int)ov.size());
         fails += ov.empty() ? 0 : 1;
         pe->getPanel().poll();
+    }
+    juce::SharedResourcePointer<plui::Shared> shared;
+    if (argc > 4)
+        shared->skin = std::atoi(argv[4]);
+    if (pe != nullptr && argc > 5 && std::atoi(argv[5]) >= 0) {
+        pe->getZoom().zoomTo(std::atoi(argv[5]));   /* (without a window: at once) */
     }
     juce::Image img(juce::Image::RGB, ed->getWidth(), ed->getHeight(), true);
     {
