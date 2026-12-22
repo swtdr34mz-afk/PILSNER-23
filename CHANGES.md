@@ -15,6 +15,9 @@ Discord post follow.
 - Fix: the mouse wheel sends the DAW one clean automation move, SHIFT in the middle of a drag no longer makes the knob jump, a cable keeps its colour when you move it
 - New: SETUP, CABLES: see-through cables, for a free view of the knobs under them
 
+## 1.8
+- The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
+
 ## 1.7
 - Fix: TEMPO works while your DAW is stopped; while it plays, the DAW's tempo counts. <!-- no-announce -->
 - The window opens a little smaller the first time, so it fits into small screens and FL Studio's frame. <!-- no-announce -->
