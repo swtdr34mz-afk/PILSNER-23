@@ -13,6 +13,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../PluginProcessor.h"
 #include "../SectionZoom.h"
+#include "../../common/SwtdToggle.h"
 #include "Render.h"
 #include <map>
 #include <tuple>
@@ -96,7 +97,7 @@ private:
 struct Shared {
     Shared();
     juce::Typeface::Ptr semi, bold;
-    std::map<std::tuple<int, int, int, int>, juce::Image> toggles;
+    swtd::ToggleSheet toggles;
 };
 juce::Font font(float size, bool bold = false);
 } // namespace plui

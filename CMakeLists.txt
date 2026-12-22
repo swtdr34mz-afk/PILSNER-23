@@ -70,7 +70,8 @@ juce_add_plugin(Pilsner
 
 juce_add_binary_data(PilsnerData SOURCES
     fonts/FiraSans-SemiBold.ttf
-    fonts/FiraSans-Bold.ttf)
+    fonts/FiraSans-Bold.ttf
+    common/toggle/toggle-chrome.png)
 
 set(PILSNER23_SOURCES
     src/PluginProcessor.cpp

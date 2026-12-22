@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The toggle switches are rebuilt as real 3D models: up, down and middle now read at a glance. <!-- no-announce -->
 
 ## 1.7
 - Fix: TEMPO works while your DAW is stopped; while it plays, the DAW's tempo counts. <!-- no-announce -->
