@@ -98,6 +98,7 @@ PilsnerProcessor::PilsnerProcessor()
 {
     for (int p = 0; p < NPARAM; ++p)
         params[p] = apvts.getParameter(PARAMS[p].id);
+    params[P_TEMPO]->addListener(&tempoTouch);
     for (int c = 0; c < NCH; ++c) {
         rec[c].store(false);
         envNow[c].store(0.0f);
@@ -371,10 +372,10 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
     double hostPpq = 0.0;
     if (auto *ph = getPlayHead())
         if (auto pos = ph->getPosition()) {
-            if (auto b = pos->getBpm())
-                if (wrapperType != wrapperType_Standalone)
-                    bpm = *b;
             hostPlay = pos->getIsPlaying();
+            if (auto b = pos->getBpm())   /* playing with the host: always its tempo; else ours, once it was tapped or turned */
+                if (wrapperType != wrapperType_Standalone && (hostPlay || !ownTempo.load()))
+                    bpm = *b;
             if (auto q = pos->getPpqPosition())
                 hostPpq = *q;
         }
@@ -490,6 +491,7 @@ void PilsnerProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
     xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
+    xml->setAttribute("ownTempo", ownTempo.load());
     xml->setAttribute("uiScaleSet", uiScaleSet.load());
     {                                            /* SWTD Link: D4WN reads the voices and their knobs from here */
         static const char *const words[] = {"bd sh1","bs sh2","sd sh3","hh sh4"};
@@ -521,6 +523,8 @@ void PilsnerProcessor::setStateInformation(const void *data, int sizeInBytes)
     dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
     for (const char *a : {"cables", "loop1", "loop2", "loop3", "loop4", "outs", "midimap", "mode"})
         xml->removeAttribute(a);
+    ownTempo = xml->getBoolAttribute("ownTempo", false);
+    xml->removeAttribute("ownTempo");
     if (xml->hasAttribute("uiScale")) {
         uiScale = (float)xml->getDoubleAttribute("uiScale", 0.7);
         uiScaleSet = xml->getBoolAttribute("uiScaleSet", false);

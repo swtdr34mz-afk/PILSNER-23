@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Fix: TEMPO works while your DAW is stopped; while it plays, the DAW's tempo counts. <!-- no-announce -->
+- The window opens a little smaller the first time, so it fits into small screens and FL Studio's frame. <!-- no-announce -->
 
 ## 1.6
 - Sound: cleaner hats (the metal's overtones no longer fold back as a hiss that ignores TUNE) and a cleaner master DRIVE, both at the same level as before. <!-- no-announce -->

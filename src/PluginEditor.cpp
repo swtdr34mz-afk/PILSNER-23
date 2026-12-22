@@ -191,7 +191,7 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     setResizeLimits((int)(W * 0.4), (int)(H * 0.4), (int)(W * fit), (int)(H * fit));
     if (auto *c = getConstrainer())
         c->setFixedAspectRatio(W / H);
-    double s = keptSet ? kept : winsize::last(juce::jmin(fit, 0.9));
+    double s = keptSet ? kept : winsize::last(juce::jmin(1.0, fit * 0.72))   /* (at most 100 %, ~70 % of the screen: hosts add their own frame) */;
     s = juce::jlimit(0.4, fit, s);
     bar.onSize = [this, fit](float d) {
         double sc = juce::jlimit(0.4, fit, (double)getWidth() / plui::Panel::W + d);
