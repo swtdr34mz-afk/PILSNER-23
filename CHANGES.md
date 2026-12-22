@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.7
 - Fix: TEMPO works while your DAW is stopped; while it plays, the DAW's tempo counts. <!-- no-announce -->
 - The window opens a little smaller the first time, so it fits into small screens and FL Studio's frame. <!-- no-announce -->
 
