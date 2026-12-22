@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+
+## 1.6
 - Sound: cleaner hats (the metal's overtones no longer fold back as a hiss that ignores TUNE) and a cleaner master DRIVE, both at the same level as before. <!-- no-announce -->
 
 ## 1.5
