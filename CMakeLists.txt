@@ -121,3 +121,6 @@ if(PILSNER23_FILM)
         JucePlugin_Build_Standalone=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0)
     target_link_libraries(PilsnerFilm PRIVATE PilsnerData juce::juce_audio_utils juce::juce_audio_formats juce::juce_recommended_config_flags)
 endif()
+
+# the plugin standard's own test: cmake -DSWTD_STANDARD=ON, target StandardTest (run by the build's job "standard")
+include(common/tools/standard.cmake)

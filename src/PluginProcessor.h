@@ -90,6 +90,14 @@ private:
     std::atomic<int> currentPreset{0};
     std::vector<float> presetLoaded;
     std::atomic<bool> internalPlay{false};
+    /* its own tempo while the DAW stands still, once the panel's TEMPO or TAP was used (only the panel opens a gesture) */
+    std::atomic<bool> ownTempo{false};
+    struct TempoTouch : juce::AudioProcessorParameter::Listener {
+        std::atomic<bool> &own;
+        explicit TempoTouch(std::atomic<bool> &o) : own(o) {}
+        void parameterValueChanged(int, float) override {}
+        void parameterGestureChanged(int, bool on) override { if (on) own.store(true); }
+    } tempoTouch{ownTempo};
     double internalPpq = 0.0;
     bool engineWasInternal = false;
 
