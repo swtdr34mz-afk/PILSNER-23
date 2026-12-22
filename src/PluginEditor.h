@@ -38,6 +38,7 @@ private:
     void saveDialog();
     PilsnerProcessor &proc;
     juce::String shown;
+    int skinShown = -1;
     std::unique_ptr<juce::AlertWindow> dialog;
 };
 } // namespace plui

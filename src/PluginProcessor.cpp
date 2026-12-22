@@ -258,12 +258,13 @@ Patch PilsnerProcessor::patchCopy() const
     return patchUi;
 }
 
-bool PilsnerProcessor::addCable(int src, int dst)
+bool PilsnerProcessor::addCable(int src, int dst, int colour)
 {
     const juce::SpinLock::ScopedLockType l(lock);
-    if (!patchUi.add(src, dst, nextColour))
+    if (!patchUi.add(src, dst, colour >= 0 ? colour % 8 : nextColour))
         return false;
-    nextColour = (nextColour + 1) % 8;
+    if (colour < 0 || colour == nextColour)
+        nextColour = (nextColour + 1) % 8;
     patchVersion.fetch_add(1);
     return true;
 }
@@ -335,6 +336,8 @@ bool PilsnerProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 
 void PilsnerProcessor::prepareToPlay(double sampleRate, int)
 {
+    heldMidi.ensureSize(4096);
+    heldMidi.clear();
     const juce::SpinLock::ScopedLockType l(lock);
     Loop keep[NCH];
     for (int c = 0; c < NCH; ++c)
@@ -420,7 +423,9 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
     const double spb = t.bpm / 60.0 / getSampleRate();
     const juce::SpinLock::ScopedTryLockType lk(lock);
     if (!lk.isLocked()) {
-        /* the panel is changing the patch this instant: this block plays on, without anything new */
+        /* the panel is changing the patch this instant: this block plays on, its notes come with the next one */
+        if (heldMidi.data.size() < 1024)
+            heldMidi.addEvents(midi, 0, n, 0);
         e.process(L, R, n, t);
     } else {
         if (patchVersionEngine != patchVersion.load()) {
@@ -442,6 +447,9 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
                 e.hit(hits[(size_t)(b + i)].ch, hits[(size_t)(b + i)].vel);
             hitFifo.finishedRead(cnt + m2);
         }
+        for (const auto meta : heldMidi)
+            handleMidi(meta.getMessage());
+        heldMidi.clear();
         int at = 0;
         for (const auto meta : midi) {
             int pos = juce::jlimit(0, n, meta.samplePosition);

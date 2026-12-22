@@ -56,7 +56,8 @@ public:
 
     /* the patch field: the panel's copy, the engine gets it at the next block */
     pl::Patch patchCopy() const;
-    bool addCable(int src, int dst);          /* (its colour: the next one) */
+    bool addCable(int src, int dst, int colour = -1);   /* (-1: the next colour) */
+    int upcomingColour() const { return nextColour; }
     void removeCable(int index);
     void clearCables();
     /* the loopers */
@@ -114,6 +115,7 @@ private:
     std::atomic<int> patchVersion{1};
     int patchVersionEngine = 0;
     int nextColour = 0;
+    juce::MidiBuffer heldMidi;        /* (notes of a block in which the panel held the lock: played in the next) */
     std::atomic<juce::uint32> clearMask{0};
 
     struct PadHit {

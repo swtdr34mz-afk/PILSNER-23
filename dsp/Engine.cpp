@@ -359,7 +359,7 @@ void Engine::process(float *Lo, float *Ro, int n, const Transport &t)
         Transport ts = t;
         ts.ppq = t.ppq + (double)o * t.bpm / 60.0 / (double)sr;
         sepPos = sepAt + o;
-        processSlice(Lo + o, Ro + o, m, ts);
+        processSlice(Lo + o, Ro != nullptr ? Ro + o : nullptr, m, ts);   /* (mono: no right side) */
     }
 }
 

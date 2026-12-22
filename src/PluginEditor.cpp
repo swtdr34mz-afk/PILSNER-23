@@ -7,7 +7,19 @@ namespace plui
 {
 namespace
 {
-const juce::Colour YELLOW(0xffe0382c), AMBER(0xffffa11c);
+const juce::Colour AMBER(0xffff9a2a);
+juce::Colour accent()
+{
+    juce::SharedResourcePointer<Shared> sh;
+    return look::colours(sh->skin).lit;
+}
+/* (drawn, not typed: not every font has them) */
+void tri(juce::Graphics &g, juce::Point<float> c, float angle)
+{
+    juce::Path p;
+    p.addTriangle(-4.5f, -6.0f, -4.5f, 6.0f, 6.0f, 0.0f);
+    g.fillPath(p, juce::AffineTransform::rotation(angle).translated(c));
+}
 }
 
 juce::Rectangle<float> Bar::box(int b) const
@@ -20,7 +32,9 @@ void Bar::timerCallback()
 {
     int n = proc.getCurrentProgram();
     auto t = juce::String(n + 1).paddedLeft('0', 2) + "  " + proc.getProgramName(n) + (proc.presetEdited() ? "  *" : "");
-    if (t != shown) {
+    juce::SharedResourcePointer<Shared> sh;
+    if (t != shown || sh->skin != skinShown) {
+        skinShown = sh->skin;
         shown = t;
         repaint();
     }
@@ -28,7 +42,7 @@ void Bar::timerCallback()
 
 void Bar::paint(juce::Graphics &g)
 {
-    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff2a2723), 0, 0, juce::Colour(0xff171513), 0, (float)H, false));
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xff242625), 0, 0, juce::Colour(0xff131514), 0, (float)H, false));
     g.fillAll();
     g.setColour(juce::Colour(0xff080706));
     g.fillRect(0.0f, (float)H - 2.0f, (float)getWidth(), 2.0f);
@@ -40,37 +54,40 @@ void Bar::paint(juce::Graphics &g)
             /* the preset: an LED window; a click lists them all */
             g.setColour(juce::Colour(0xff0b0806));
             g.fillRoundedRectangle(r, 4.0f);
-            g.setColour(juce::Colour(over ? 0xff6a5a40 : 0xff3c3428));
+            g.setColour(juce::Colour(over ? 0xff5c625f : 0xff383d3a));
             g.drawRoundedRectangle(r.reduced(0.5f), 4.0f, 1.2f);
             g.setColour(AMBER);
             g.setFont(font(19.0f, true));
             g.drawFittedText(shown, r.reduced(14, 0).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
             g.setColour(AMBER.darker(0.5f));
             g.setFont(font(15.0f, true));
-            g.drawText(juce::String::fromUTF8("\xe2\x96\xbe"), r.removeFromRight(28.0f), juce::Justification::centred);
+            tri(g, {r.getRight() - 16.0f, r.getCentreY()}, 1.5708f);
             continue;
         }
-        g.setGradientFill(juce::ColourGradient(juce::Colour(over ? 0xff4a4640 : 0xff3a3732), r.getX(), r.getY(),
-                                               juce::Colour(over ? 0xff34312c : 0xff272521), r.getX(), r.getBottom(), false));
+        g.setGradientFill(juce::ColourGradient(juce::Colour(over ? 0xff444846 : 0xff343735), r.getX(), r.getY(),
+                                               juce::Colour(over ? 0xff2f3231 : 0xff222423), r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle(r, 5.0f);
         g.setColour(juce::Colour(0x30ffffff));
         g.drawHorizontalLine((int)r.getY() + 1, r.getX() + 4, r.getRight() - 4);
         g.setColour(juce::Colour(0xff0c0b0a));
         g.drawRoundedRectangle(r, 5.0f, 1.2f);
-        g.setColour(juce::Colour(0xffeae2d2));
+        g.setColour(juce::Colour(0xffe6ebe7));
         g.setFont(font(17.0f, true));
-        juce::String t = b == B_PREV ? juce::String::fromUTF8("\xe2\x97\x80") : b == B_NEXT ? juce::String::fromUTF8("\xe2\x96\xb6")
-                         : b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : b == B_BIGGER ? "A+"
+        if (b == B_PREV || b == B_NEXT) {
+            tri(g, r.getCentre(), b == B_PREV ? 3.1416f : 0.0f);
+            continue;
+        }
+        juce::String t = b == B_SAVE ? "SAVE" : b == B_SMALLER ? "A-" : b == B_BIGGER ? "A+"
                          : (proc.dawMode.load() ? "SETUP: DAW" : "SETUP");
         g.drawFittedText(t, r.toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
-    g.setColour(YELLOW);
+    g.setColour(accent());
     g.setFont(font(15.0f, true));
     g.drawText("PRESET", juce::Rectangle<float>(660, 0, 80, (float)H), juce::Justification::centredLeft);
     g.drawText("SIZE", juce::Rectangle<float>(1410, 0, 66, (float)H), juce::Justification::centredRight);
-    g.setColour(juce::Colour(0xff8f8676));
+    g.setColour(juce::Colour(0xff89918c));
     g.setFont(font(13.0f, false));
-    g.drawText(juce::String::fromUTF8("click a section's name to zoom in  \xc2\xb7  drag from an OUT to an IN to patch"), juce::Rectangle<float>(760, 0, 548, (float)H), juce::Justification::centredLeft);
+    g.drawText(juce::String::fromUTF8("click a section's name to zoom in  \xc2\xb7  drag from pin to pin to patch"), juce::Rectangle<float>(760, 0, 548, (float)H), juce::Justification::centredLeft);
 }
 
 void Bar::presetMenu()
@@ -93,7 +110,9 @@ void Bar::presetMenu()
     m.addItem(10000, "Open the presets folder");
     m.addItem(10001, "Read the presets folder again");
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(box(B_PRESET).toNearestInt())),
-                    [this](int r) {
+                    [safe = juce::Component::SafePointer<Bar>(this), this](int r) {
+                        if (safe == nullptr)
+                            return;
                         if (r == 10000) {
                             auto f = PilsnerProcessor::presetFolder();
                             f.createDirectory();
@@ -115,6 +134,8 @@ void Bar::saveDialog()
     dialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
     juce::Component::SafePointer<Bar> sp(this);
     dialog->enterModalState(true, juce::ModalCallbackFunction::create([this, sp](int r) {
+        if (sp == nullptr)
+            return;                                      /* (the window was closed meanwhile) */
         juce::String name = dialog ? dialog->getTextEditorContents("name") : juce::String();
         if (dialog)
             dialog->setVisible(false);                   /* (the window stays alive after the modal ends: hide it) */
@@ -152,10 +173,19 @@ void Bar::mouseDown(const juce::MouseEvent &e)
         m.addSectionHeader("MIDI NOTES");
         m.addItem(5, "General MIDI (BD 36, bass 41, snare 38, hats 42)", true, proc.gmMap.load());
         m.addItem(6, "Old map (36 - 39)", true, !proc.gmMap.load());
+        juce::SharedResourcePointer<Shared> sh;
+        m.addSectionHeader("COLOUR");
+        for (int i = 0; i < look::NSKIN; ++i)
+            m.addItem(10 + i, look::SKIN_NAME[i], true, sh->skin == i);
+        m.addSectionHeader("CABLES");
+        m.addItem(20, "See-through", true, sh->faintCables);
         juce::Component::SafePointer<Bar> self(this);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(box(B_SETUP).toNearestInt())), [self](int r) {
             if (self == nullptr || r <= 0) return;
             auto &p = self->proc;
+            juce::SharedResourcePointer<Shared> shd;
+            if (r >= 20) { shd->faintCables = !shd->faintCables; return; }
+            if (r >= 10) { shd->setSkin(r - 10); self->repaint(); return; }
             if (r <= 2) p.dawMode = r == 2; else if (r <= 4) p.splitOuts = r == 4; else p.gmMap = r == 5;
             self->repaint();
         });
@@ -174,8 +204,8 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     addAndMakeVisible(bar);
     addAndMakeVisible(holder);
     holder.addAndMakeVisible(panel);
-    zoom = std::make_unique<szoom::Driver>(holder, panel, (float)plui::Panel::W, (float)plui::Panel::H, juce::Colour(0xffe0382c),
-                                           juce::Colour(0xff120807), &panel.sharp);
+    zoom = std::make_unique<szoom::Driver>(holder, panel, (float)plui::Panel::W, (float)plui::Panel::H, juce::Colour(0xffa9dcb8),
+                                           juce::Colour(0xffd8e6dd), &panel.sharp);
     zoom->setSections(panel.zoomSections());
     const double W = plui::Panel::W, H = plui::Panel::H + plui::Bar::H;
     /* as large as fits the screen at most */
@@ -201,8 +231,8 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     help.withManual(kManual, juce::String::fromUTF8("PILSNER-23"));
     addAndMakeVisible(help);
-    help.kofiSide(-1);   /* Ko-fi left of the ?, the pair just left of SETUP */
-    help.place(0.805f, 0.023f, 0.016f);
+    help.kofiSide(-1);   /* Ko-fi left of the ?, the pair midway between the hint and SETUP */
+    help.place(0.7735f, 0.0204f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -220,7 +250,7 @@ PilsnerEditor::~PilsnerEditor()
 
 void PilsnerEditor::resized()
 {
-    help.place(0.805f, 0.023f, 0.016f);
+    help.place(0.7735f, 0.0204f, 0.016f);
     float s = (float)getWidth() / (float)plui::Panel::W;
     int barH = (int)std::lround(plui::Bar::H * s);
     bar.setTransform(juce::AffineTransform::scale(s));

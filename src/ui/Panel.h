@@ -1,31 +1,46 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
-/* The panel, 1600 x 900 units, drawn as the real thing (Render.h): deep red enamel over the controls, the frame in
- * slate blue-grey, the patch field in black with brass and nickel binding posts. The static parts (the coat, the
- * print, grime and dust) are one picture, made again only when the size changes; knobs, switches, pads, buttons, the
- * display, the LEDs, the posts and the cables are their own components above it.
+/* The panel, 1600 x 1080 units: one coat of paint (four colours, Look.h), a black printed frame round the sections, the
+ * pins of the patch field right beside what they belong to. The static parts (the coat, the print, dust) are one picture,
+ * made again only when the size or the colour changes; knobs, toggles, plates, LEDs, windows, pins and the cables are
+ * their own components above it.
  *
- * Patching: drag from a post to another - an output (nickel, its name in a box) to an input (brass). A cable's end
- * pulled off an input takes it away (or to another input); a double click on a post unplugs everything on it, a right
+ * Patching: drag from a pin to another - an output (an arrow after it) to an input (an arrow before it). A cable's end
+ * pulled off an input takes it away (or to another input); a double click on a pin unplugs everything on it, a right
  * click lists its cables. A right click on any knob or switch opens the host's menu for its parameter (MIDI learn,
  * automation); it never changes a value. */
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../PluginProcessor.h"
 #include "../SectionZoom.h"
-#include "../../common/SwtdToggle.h"
 #include "Render.h"
+#include "Look.h"
 #include <map>
 #include <tuple>
 
 namespace plui
 {
+/* the fonts (Orbitron), the parts' pictures, the colour chosen: shared by all open windows */
+struct Shared {
+    Shared();
+    juce::Typeface::Ptr semi, bold;
+    look::Parts parts;
+    juce::Image logo;
+    int skin = look::GRAPHITE;               /* (kept for all instances, in colour.txt beside the window's size) */
+    bool faintCables = false;
+    void setSkin(int s);
+
+private:
+    static juce::File skinFile();
+    static int readSkin();
+};
+
 class Panel : public juce::Component, private juce::Timer
 {
 public:
     /* the parameter (or the label) of the control c (tooltips: SwtdHelp.h) */
     static juce::AudioProcessorParameter *tipParam(juce::Component &c, juce::String &label);
-    static constexpr int W = 1600, H = 900;
+    static constexpr int W = 1600, H = 1080;
     explicit Panel(PilsnerProcessor &);
     ~Panel() override;
     void paint(juce::Graphics &) override;
@@ -36,12 +51,11 @@ public:
 
     struct Knob;
     struct Switch;
-    struct Btn;
-    struct Key;
+    struct RecSwitch;
+    struct Plate;
     struct Led;
     struct Display;
-    struct Pad;
-    struct Strip;
+    struct Loops;
     struct Jack;
     struct Cables;
 
@@ -64,23 +78,26 @@ public:
 
 private:
     juce::SharedResourcePointer<dfui::Workers> workers;   /* (all cores make the pictures; stopped with the last window) */
+    juce::SharedResourcePointer<Shared> shared;
     juce::Image bg;
+    int bgSkin = -1;
+    bool faintShown = false;
     float bgScale = 0.0f, lastDensity = 0.0f;
     bool wasMoving = false;
     std::vector<std::unique_ptr<juce::Component>> parts;
     std::vector<Knob *> knobs;
     std::vector<Switch *> switches;
-    std::vector<Btn *> buttons;
+    std::vector<RecSwitch *> recs;
+    std::vector<Plate *> plates;
     std::vector<Led *> leds;
-    std::vector<Pad *> pads;
-    std::vector<Strip *> strips;
     std::vector<Jack *> jacks;
-    Key *runKey = nullptr;
+    Loops *loopsWin = nullptr;
     Display *display = nullptr;
     Cables *cables = nullptr;
 
     void build();
     juce::Image makeBackground(juce::Rectangle<float> area, float sc);
+    void drawSticker(juce::Graphics &);
     void timerCallback() override { poll(); }
 
     template <typename T, typename... A> T *add(A &&...a)
@@ -93,11 +110,5 @@ private:
     }
 };
 
-/* the fonts (Fira Sans) and the switches' pictures, shared by all open windows */
-struct Shared {
-    Shared();
-    juce::Typeface::Ptr semi, bold;
-    swtd::ToggleSheet toggles;
-};
 juce::Font font(float size, bool bold = false);
 } // namespace plui
