@@ -32,7 +32,9 @@ void Bar::timerCallback()
 {
     int n = proc.getCurrentProgram();
     auto t = juce::String(n + 1).paddedLeft('0', 2) + "  " + proc.getProgramName(n) + (proc.presetEdited() ? "  *" : "");
-    if (t != shown) {
+    juce::SharedResourcePointer<Shared> sh;
+    if (t != shown || sh->skin != skinShown) {
+        skinShown = sh->skin;
         shown = t;
         repaint();
     }
@@ -108,7 +110,9 @@ void Bar::presetMenu()
     m.addItem(10000, "Open the presets folder");
     m.addItem(10001, "Read the presets folder again");
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(box(B_PRESET).toNearestInt())),
-                    [this](int r) {
+                    [safe = juce::Component::SafePointer<Bar>(this), this](int r) {
+                        if (safe == nullptr)
+                            return;
                         if (r == 10000) {
                             auto f = PilsnerProcessor::presetFolder();
                             f.createDirectory();
@@ -130,6 +134,8 @@ void Bar::saveDialog()
     dialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
     juce::Component::SafePointer<Bar> sp(this);
     dialog->enterModalState(true, juce::ModalCallbackFunction::create([this, sp](int r) {
+        if (sp == nullptr)
+            return;                                      /* (the window was closed meanwhile) */
         juce::String name = dialog ? dialog->getTextEditorContents("name") : juce::String();
         if (dialog)
             dialog->setVisible(false);                   /* (the window stays alive after the modal ends: hide it) */
@@ -199,7 +205,7 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     addAndMakeVisible(holder);
     holder.addAndMakeVisible(panel);
     zoom = std::make_unique<szoom::Driver>(holder, panel, (float)plui::Panel::W, (float)plui::Panel::H, juce::Colour(0xffa9dcb8),
-                                           juce::Colour(0xff131916), &panel.sharp);
+                                           juce::Colour(0xffd8e6dd), &panel.sharp);
     zoom->setSections(panel.zoomSections());
     const double W = plui::Panel::W, H = plui::Panel::H + plui::Bar::H;
     /* as large as fits the screen at most */
@@ -225,8 +231,8 @@ PilsnerEditor::PilsnerEditor(PilsnerProcessor &p) : AudioProcessorEditor(p), pro
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     help.withManual(kManual, juce::String::fromUTF8("PILSNER-23"));
     addAndMakeVisible(help);
-    help.kofiSide(-1);   /* Ko-fi left of the ?, the pair just left of SETUP */
-    help.place(0.805f, 0.023f, 0.016f);
+    help.kofiSide(-1);   /* Ko-fi left of the ?, the pair midway between the hint and SETUP */
+    help.place(0.7735f, 0.0204f, 0.016f);
     swtd::fitToScreen(*this);   /* never larger than the screen it opens on */
     tips.setFinder([this](juce::Component &c, juce::Point<int> pt) -> swtd::Found {
         juce::ignoreUnused(c, pt);
@@ -244,7 +250,7 @@ PilsnerEditor::~PilsnerEditor()
 
 void PilsnerEditor::resized()
 {
-    help.place(0.805f, 0.023f, 0.016f);
+    help.place(0.7735f, 0.0204f, 0.016f);
     float s = (float)getWidth() / (float)plui::Panel::W;
     int barH = (int)std::lround(plui::Bar::H * s);
     bar.setTransform(juce::AffineTransform::scale(s));

@@ -180,6 +180,33 @@ juce::Image blackKnob(Parts &p, float angle, float pixels)
     return two[0];
 }
 
+void drawWear(juce::Graphics &g, juce::Point<float> c, float r, float angle, uint32_t seed, bool steel)
+{
+    using namespace juce;
+    Random rn((int64)seed * 6151 + 29);
+    rn.nextInt();
+    Graphics::ScopedSaveState ss(g);
+    Path disc;
+    disc.addEllipse(Rectangle<float>(r * 2.0f, r * 2.0f).withCentre(c));
+    g.reduceClipRegion(disc);
+    auto at = [&](float a, float q) { return Point<float>(c.x + std::cos(a) * q, c.y + std::sin(a) * q); };
+    for (int i = 0; i < 3; ++i) {
+        const auto m = at(rn.nextFloat() * 6.28f + angle, r * (0.15f + 0.65f * rn.nextFloat()));
+        const float s = r * (0.35f + 0.45f * rn.nextFloat()), al = steel ? 0.07f + 0.10f * rn.nextFloat() : 0.025f + 0.05f * rn.nextFloat();
+        const auto col = (steel && i != 1 ? Colour(0xff2a2620) : Colour(0xffe8ece8)).withAlpha(al);
+        g.setGradientFill(ColourGradient(col, m, col.withAlpha(0.0f), m.translated(s, 0.0f), true));
+        g.fillEllipse(Rectangle<float>(s * 2.0f, s * 2.0f).withCentre(m));
+    }
+    const int n = 2 + rn.nextInt(4);
+    for (int i = 0; i < n; ++i) {
+        const float a = rn.nextFloat() * 6.28f + angle, l = r * (0.15f + 0.5f * rn.nextFloat());
+        const auto m = at(a, r * (0.2f + 0.6f * rn.nextFloat()));
+        const float t = a + 1.1f + rn.nextFloat();
+        g.setColour((steel && (i & 1) ? Colours::black : Colours::white).withAlpha(steel ? 0.13f + 0.12f * rn.nextFloat() : 0.06f + 0.08f * rn.nextFloat()));
+        g.drawLine({m, m.translated(std::cos(t) * l, std::sin(t) * l)}, 0.3f + 0.2f * rn.nextFloat());
+    }
+}
+
 /* ------------------------------------------------------------------------------- the clips --- */
 /* Two renders, the boot black and the boot white: what is in both is the lamp's glint and the steel, what only the white
  * one has is the boot's own colour under the light. */

@@ -1,6 +1,6 @@
 # HANDOFF – PILSNER-23
 
-## Stand (22.12.2026, Branch `gui-original`, PR mit `test` + `hold`)
+## Stand (22.12.2026, Branch `gui-original`)
 Neue Oberfläche nach zwei Fotos des Originals (mintgrün und weiß), Anordnung im Raster des Originals, Bauteile 3D-gerendert.
 Klang, Parameter-IDs, Presets, Kabel und Loops sind unverändert.
 
@@ -14,7 +14,7 @@ Klang, Parameter-IDs, Presets, Kabel und Loops sind unverändert.
 - Bilder: `-DPILSNER23_SNAPSHOT=ON`, `PilsnerShot out.png scale preset farbe sektion`.
 
 ## Offen
-1. Abnahme, danach `test` und `hold` vom PR nehmen
+1. Abgenommen (22.12.2026), unabhängig geprüft; Release läuft
 2. Beim Release: Homepage-PR „PILSNER-23: manual and card for the new panel“ (Entwurf) mergen, sobald alle Dateien da sind;
    das Kartenbild zeichnet cards.yml selbst. `TipsText.h`/`ManualText.h` sind schon vom neuen Manual.
 3. `tools/edit_teaser.py` rechnet noch mit dem alten Panel (1600 x 900)

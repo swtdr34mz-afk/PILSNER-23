@@ -41,6 +41,9 @@ void drawWhiteKnob(juce::Graphics &, Parts &, juce::Point<float> c, float d, Vie
 juce::Image blackKnob(Parts &, float angle, float pixels);
 constexpr float BLACK_PIC = 116.0f / 70.0f;                    /* (its picture's side, in knob diameters) */
 
+/* years of use on a glossy or a steel face (radius r, turned by angle): a thumb's grease, a rubbed spot, hairlines; each seed its own */
+void drawWear(juce::Graphics &, juce::Point<float> c, float r, float angle, uint32_t seed, bool steel);
+
 /* a crocodile clip in a colour, lying along one of 24 directions; its shadow */
 constexpr int CLIP_DIRS = 24;
 void drawClip(juce::Graphics &, Parts &, juce::Point<float> at, int dir, juce::Colour c, bool shadow, float size);

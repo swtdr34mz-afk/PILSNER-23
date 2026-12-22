@@ -345,6 +345,18 @@ int main()
         std::printf("clicks: worst %s %.1f x the sound's usual hiss\n", worstWhat.c_str(), worst);
         CHECK(worst < 25.0f, "a click: %s, %.1f x the sound's usual hiss", worstWhat.c_str(), worst);
     }
+    /* a mono output: a whole block without a right side (it once wrote past a null pointer) */
+    {
+        auto en = std::make_unique<Engine>();
+        en->prepare(48000.0f);
+        for (int p = 0; p < NPARAM; ++p) en->setParam(p, PARAMS[p].def);
+        en->hit(0, 1.0f);
+        std::vector<float> mono(512, 0.0f);
+        en->process(mono.data(), nullptr, 512, Transport());
+        float pk = 0.0f;
+        for (float x : mono) pk = std::max(pk, std::fabs(x));
+        CHECK(pk > 0.01f && pk <= 1.0f, "mono output: peak %.3f", pk);
+    }
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

@@ -35,7 +35,7 @@ and CLEAR, and a steel plate, **HIT**, to play it (harder nearer its top).
 
 ## The loopers
 
-Four of them, one per channel. There is no step grid: throw REC and hit the plate (or MIDI notes 36 ... 39) - the
+Four of them, one per channel. There is no step grid: throw REC and hit the plate (or MIDI notes 36, 41, 38, 42: BD, BASS, SNARE, HATS) - the
 hits are kept where you played them and come round again every loop. Each looper its own length, so a 5-beat loop
 drifts against a 4-beat one. QUANTIZE (OFF, 1/16, 1/32) pulls new hits onto a grid. The LOOPS window shows
 all four: their beats, their hits, where they are. They run on the DAW's transport; with the DAW stopped (and in the
@@ -69,7 +69,7 @@ each channel's FX SEND; DRIVE and VOLUME.
 ## Presets
 
 The bar above the panel: **◀ ▶** step through the presets, a click on the name lists them all, **SAVE** keeps the
-knobs, the cables and the loops as your own (in `Documents/PILSNER-23/Presets`, as `.pilsner` files), **A- / A+**
+knobs, the cables and the loops as your own (in `Documents/swtdr34mz/PILSNER-23/Presets`, as `.pilsner` files), **A- / A+**
 make the window smaller or larger (it keeps its size, also after closing). Eight factory presets: FRISCH GEZAPFT,
 SCHAUMKRONE, ORGANISMUS, KELLERBIER DRONE, BROKEN BREAKS, HOPFEN UND MALZ, FASS OHNE BODEN, LEERES GLAS (empty).
 

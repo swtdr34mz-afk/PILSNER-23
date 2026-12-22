@@ -197,7 +197,7 @@ std::vector<Pin> pins()
     v.push_back({true, S_WR_CV1, LX - 48.0f, 226.0f});
     v.push_back({true, S_WR_CV2, LX + 48.0f, 226.0f});
     v.push_back({false, D_WR_CLK, LX, 420.0f});
-    v.push_back({true, S_LFO, RX + 72.0f, 570.0f});
+    v.push_back({true, S_LFO, RX + 72.0f, 580.0f});
     return v;
 }
 /* a pin's short name, as printed */
@@ -230,6 +230,20 @@ void hostMenu(juce::Component &c, juce::RangedAudioParameter *param)
 }
 } // namespace
 
+/* a value moved by hand, within the gesture that is open (SwtdGesture.h: one gesture per action reaches the host) */
+static void moveTo(juce::RangedAudioParameter *param, float v)
+{
+    v = param->convertTo0to1(param->convertFrom0to1(juce::jlimit(0.0f, 1.0f, v)));     /* (a stepped one: onto its step) */
+    if (std::fabs(v - param->getValue()) > 1.0e-6f)
+        param->setValueNotifyingHost(v);
+}
+static void setAtOnce(juce::RangedAudioParameter *param, float v)
+{
+    swtd::gestureBegin(param);
+    moveTo(param, v);
+    swtd::gestureEnd(param);
+}
+
 /* ========================================================================================= Knob === */
 struct Panel::Knob : juce::Component
 {
@@ -239,8 +253,8 @@ struct Panel::Knob : juce::Component
     bool black;
     uint32_t seed;
     int steps = 0;                 /* a stepped knob: its positions */
-    float value = 0.0f, dragStart = 0.0f;
-    int dragY = 0;
+    float value = 0.0f, dragAt = 0.0f, dragY = 0.0f;
+    bool dragging = false;
     juce::Point<float> mid;
     look::View view;
     juce::SharedResourcePointer<Shared> shared;
@@ -289,6 +303,7 @@ struct Panel::Knob : juce::Component
         }
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
         g.drawImage(cache, juce::Rectangle<float>(d * look::BLACK_PIC, d * look::BLACK_PIC).withCentre(c));
+        look::drawWear(g, c, d * 0.47f, a, seed, false);
         again(g);
     }
     bool hitTest(int x, int y) override { return (mid - getPosition().toFloat()).getDistanceFrom({(float)x, (float)y}) < d * 0.5f; }
@@ -298,33 +313,40 @@ struct Panel::Knob : juce::Component
             hostMenu(*this, param);
             return;
         }
-        dragStart = value;
-        dragY = e.getScreenY();
-        att->beginGesture();
+        dragging = true;
+        dragAt = value;
+        dragY = e.position.y;
+        swtd::gestureBegin(param);
     }
     void mouseDrag(const juce::MouseEvent &e) override
     {
-        if (e.mods.isPopupMenu())
+        if (!dragging)
             return;
-        float range = e.mods.isShiftDown() ? 900.0f : 220.0f;
-        float v = juce::jlimit(0.0f, 1.0f, dragStart + (float)(dragY - e.getScreenY()) / range);
-        att->setValueAsPartOfGesture(param->convertFrom0to1(v));
+        /* (step by step, so SHIFT pressed on the way makes it finer from there on, without a jump) */
+        dragAt = juce::jlimit(0.0f, 1.0f, dragAt + (dragY - e.position.y) / (e.mods.isShiftDown() ? 900.0f : 220.0f));
+        dragY = e.position.y;
+        moveTo(param, dragAt);
     }
-    void mouseUp(const juce::MouseEvent &e) override
+    void mouseUp(const juce::MouseEvent &) override
     {
-        if (!e.mods.isPopupMenu())
-            att->endGesture();
+        if (dragging)
+            swtd::gestureEnd(param);
+        dragging = false;
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
-        if (!e.mods.isPopupMenu())
-            att->setValueAsCompleteGesture(param->convertFrom0to1(param->getDefaultValue()));
+        if (e.mods.isPopupMenu())
+            return;
+        setAtOnce(param, param->getDefaultValue());
+        dragAt = param->getDefaultValue();
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
-        float stepSize = steps > 1 ? 1.0f / (float)(steps - 1) : 0.05f;
-        float v = juce::jlimit(0.0f, 1.0f, value + ((swtd::wheelSteps(this, w) * stepSize)) * (steps > 1 ? 1.0f : std::fabs(w.deltaY) * 4.0f));
-        att->setValueAsCompleteGesture(param->convertFrom0to1(v));
+        const int n = swtd::wheelSteps(this, w);
+        if (n == 0 || dragging)
+            return;
+        swtd::gestureTouch(this, param);
+        moveTo(param, value + (float)n * (steps > 1 ? 1.0f / (float)(steps - 1) : 0.02f));
     }
 };
 
@@ -399,7 +421,7 @@ struct Panel::Switch : juce::Component
         }
         const int want = at(e.position + getPosition().toFloat());
         if (want >= 0 && want != pos)
-            att->setValueAsCompleteGesture(param->convertFrom0to1((float)want / (float)(n - 1)));
+            setAtOnce(param, (float)want / (float)(n - 1));
     }
 };
 
@@ -420,12 +442,12 @@ struct Panel::RecSwitch : juce::Component
     static juce::Point<float> nameAt(juce::Point<float> c, bool rec)
     {
         const float tw = textWidth(rec ? "REC" : "PLAY", SMALL, true) * 0.5f;
-        return {c.x + (rec ? -25.0f - tw : 25.0f + tw), c.y};
+        return {c.x + (rec ? -28.0f - tw : 28.0f + tw), c.y};
     }
     void paint(juce::Graphics &g) override
     {
         const auto c = sw - getPosition().toFloat();
-        look::drawPart(g, shared->parts, juce::String(on ? "toggle0" : "toggle2") + juce::String(ch % 2), juce::Rectangle<float>(84.0f * TOGGLE, 72.0f * TOGGLE).withCentre(c));
+        look::drawPart(g, shared->parts, juce::String(on ? "toggle0" : "toggle2") + juce::String(ch % 2), juce::Rectangle<float>(84.0f * 1.08f, 72.0f * 1.08f).withCentre(c));
         litName(g, on ? "REC" : "PLAY", nameAt(c, on), shared->skin);
     }
     bool hitTest(int x, int y) override
@@ -473,6 +495,7 @@ struct Panel::Plate : juce::Component
     {
         const auto c = mid - getPosition().toFloat();
         look::drawPart(g, shared->parts, "plate" + juce::String(variant), juce::Rectangle<float>(84.0f, 84.0f).withCentre(c));
+        look::drawWear(g, c, PLATE_D * 0.46f, 0.0f, (uint32_t)(mid.x * 31.0f + mid.y * 7.0f), true);
         if (down) {
             g.setColour(juce::Colours::black.withAlpha(0.16f));
             g.fillEllipse(juce::Rectangle<float>(PLATE_D - 3.0f, PLATE_D - 3.0f).withCentre(c));
@@ -1008,11 +1031,11 @@ void Panel::build()
         });
     led(RX, 580.0f, 0.9f, 2, [this] { return (proc.srcNow[S_LFO].load() + 1.0f) * 0.5f; });
     /* RUN; UNPLUG ALL */
-    auto *run = add<Plate>(LX - 34.0f, 905.0f, 1);
+    auto *run = add<Plate>(LX - 34.0f, 912.0f, 1);
     run->onDown = [this](float) { proc.setInternalPlay(!proc.internalPlaying()); };
     run->name = "RUN";
     plates.push_back(run);
-    led(LX + 40.0f, 905.0f, 0.95f, 2, [this] { return proc.internalPlaying() || proc.hostPlaying.load() ? 1.0f : 0.0f; });
+    led(LX + 40.0f, 912.0f, 0.95f, 2, [this] { return proc.internalPlaying() || proc.hostPlaying.load() ? 1.0f : 0.0f; });
     auto *unplugAll = add<Plate>(RX, 912.0f, 2);
     unplugAll->onDown = [this](float) { proc.clearCables(); };
     unplugAll->name = "UNPLUG ALL";
@@ -1032,6 +1055,7 @@ void Panel::poll()
     wasMoving = moving;
     if (shared->skin != bgSkin && bgSkin >= 0) {      /* (another colour chosen, here or in another window) */
         bg = {};
+        sharp.cache = {};
         repaint();
     }
     if (shared->faintCables != faintShown) {
@@ -1087,7 +1111,7 @@ Panel::Jack *dragFrom = nullptr;
 void Panel::beginDrag(Jack *from, juce::Point<float> at)
 {
     dragFrom = from;
-    cables->dragColour = (int)(juce::Time::getMillisecondCounter() / 7u) % 8;
+    cables->dragColour = proc.upcomingColour();
     if (!from->output) {
         /* a cable on this input: its end comes off with the drag (its other end stays where it is) */
         Patch p = proc.patchCopy();
@@ -1125,7 +1149,7 @@ void Panel::endDrag(juce::Point<float> at)
     auto *j = jackAt(at);
     if (j != nullptr && dragFrom != nullptr && j->output != dragFrom->output) {
         int s = dragFrom->output ? dragFrom->index : j->index, d = dragFrom->output ? j->index : dragFrom->index;
-        proc.addCable(s, d);
+        proc.addCable(s, d, cables->dragColour);
     }
     dragFrom = nullptr;
     cables->update();
@@ -1156,7 +1180,9 @@ void Panel::jackMenu(Jack *j)
         m.addItem(-1, j->output ? "Drag from here to an input to patch" : "Drag from an output to here to patch", false);
     else
         m.addItem(1000, "Unplug all here");
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(j), [this, j](int r) {
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(j), [safe = juce::Component::SafePointer<Panel>(this), j, this](int r) {
+        if (safe == nullptr || r <= 0)
+            return;
         if (r == 1000)
             unplug(j);
         else if (r >= 1)
@@ -1231,7 +1257,8 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
             const bool looper = pt.y == LOOPER_Y;
             text(g, pinName(pt.output, pt.index), pt.x, pt.y + (looper ? 25.0f : pt.y > (float)H * 0.66f ? 23.0f : 21.0f), SMALL, INK, true, 88.0f);
             g.setColour(INK);
-            arrowHead(g, pt.x + (pt.output ? 16.0f : -16.5f), pt.y, 5.0f, 0.0f);
+            const float lean = looper ? 0.0f : look::viewAt({pt.x, pt.y}, (float)W, (float)H).lean(look::PIN_LEAN, 25.0f).x;    /* (clear of a pin leaning its way) */
+            arrowHead(g, pt.output ? pt.x + 16.0f + juce::jmax(0.0f, lean) * 0.8f : pt.x - 16.5f + juce::jmin(0.0f, lean) * 0.8f, pt.y, 5.0f, 0.0f);
         }
         /* what a pin acts on, what a knob acts on */
         auto hook = [&](float x, float y, float dir) {      /* (from a name, over and down to a knob) */
@@ -1386,7 +1413,7 @@ std::vector<szoom::Section> Panel::zoomSections() const
 {
     std::vector<szoom::Section> v;
     for (const auto &s : sections())
-        v.push_back({s.r.reduced(3.0f, 3.0f).withBottom(s.r.getBottom() + 13.0f),
+        v.push_back({s.r.reduced(3.0f, 3.0f).withTop(s.r.getY() + (s.r.getY() > Y0 ? 12.5f : 3.0f)).withBottom(s.r.getBottom() + 13.0f),
                      szoom::tabFor(s.name, font(16.0f, true), s.r.getX(), s.r.getBottom() - 11.0f, 22.0f, juce::Justification::horizontallyCentred, s.r.getWidth())});
     return v;
 }
