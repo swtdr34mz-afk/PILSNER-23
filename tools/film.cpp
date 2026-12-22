@@ -147,7 +147,8 @@ int main(int argc, char **argv)
     proc.uiScaleSet = true;
 
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
-    auto &panel = dynamic_cast<PilsnerEditor *>(ed.get())->getPanel();
+    dynamic_cast<PilsnerEditor *>(ed.get())->showGui(GUI_NEW);
+    auto &panel = dynamic_cast<plui::Panel &>(dynamic_cast<PilsnerEditor *>(ed.get())->getPanel());
 
     const int frames = (int)std::lround(BARS * 4.0 * 60.0 / BPM * FPS);
     juce::AudioBuffer<float> all(2, frames * SPF), blk(2, SPF);

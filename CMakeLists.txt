@@ -73,6 +73,9 @@ file(GLOB PILSNER23_PARTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/res/par
 juce_add_binary_data(PilsnerData SOURCES
     fonts/Orbitron-SemiBold.ttf
     fonts/Orbitron-Bold.ttf
+    fonts/FiraSans-SemiBold.ttf
+    fonts/FiraSans-Bold.ttf
+    common/toggle/toggle-chrome.png
     res/logo.jpg
     ${PILSNER23_PARTS})
 
@@ -82,6 +85,7 @@ set(PILSNER23_SOURCES
     src/ui/Panel.cpp
     src/ui/Render.cpp
     src/ui/Look.cpp
+    src/ui/Classic.cpp
     dsp/Engine.cpp
     dsp/Params.cpp)
 target_sources(Pilsner PRIVATE ${PILSNER23_SOURCES})
@@ -113,6 +117,7 @@ if(PILSNER23_SNAPSHOT)
     target_include_directories(PilsnerShot PRIVATE dsp src)
     target_compile_definitions(PilsnerShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0 JUCE_ALSA=0 JUCE_JACK=0 JUCE_USE_XRANDR=0 JUCE_USE_XINERAMA=0 JUCE_USE_XCURSOR=0)
+    target_compile_definitions(PilsnerShot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)      # (it runs the messages a click leaves)
     target_link_libraries(PilsnerShot PRIVATE PilsnerData juce::juce_audio_utils juce::juce_recommended_config_flags)
 endif()
 

@@ -7,6 +7,10 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- The classic red panel is back, and it is the one you see when you open the plugin
+- The new panel stays as an option: flip the CLASSIC / NEW toggle at the bottom right. Your choice is remembered, and sound, patches and presets are the same on both
+- Everything fixed in 1.9 works on both panels: cleaner automation moves, cables that keep their colour, safe menus
+- Fix: the classic panel prints the MIDI notes that really play the channels (36, 41, 38, 42, or the old map if you chose it)
 
 ## 1.9
 - New look: the panel is laid out like the real thing now - four colours to choose from (SETUP, COLOUR: graphite, dark green, mint, white), a black printed frame, white-capped and black pointer knobs, steel pins, toggles and touch plates, all modelled in 3D and rendered under one lamp

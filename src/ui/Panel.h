@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
-/* The panel, 1600 x 1080 units: one coat of paint (four colours, Look.h), a black printed frame round the sections, the
+/* The new panel, 1600 x 1080 units: one coat of paint (four colours, Look.h), a black printed frame round the sections, the
  * pins of the patch field right beside what they belong to. The static parts (the coat, the print, dust) are one picture,
  * made again only when the size or the colour changes; knobs, toggles, plates, LEDs, windows, pins and the cables are
  * their own components above it.
@@ -15,6 +15,7 @@
 #include "../SectionZoom.h"
 #include "Render.h"
 #include "Look.h"
+#include "PanelBase.h"
 #include <map>
 #include <tuple>
 
@@ -35,7 +36,7 @@ private:
     static int readSkin();
 };
 
-class Panel : public juce::Component, private juce::Timer
+class Panel : public PanelBase, private juce::Timer
 {
 public:
     /* the parameter (or the label) of the control c (tooltips: SwtdHelp.h) */
@@ -45,9 +46,9 @@ public:
     ~Panel() override;
     void paint(juce::Graphics &) override;
     void resized() override;
-    void poll();
-    std::vector<szoom::Section> zoomSections() const;
-    szoom::Sharp sharp;
+    int units() const override { return H; }
+    void poll() override;
+    std::vector<szoom::Section> zoomSections() const override;
 
     struct Knob;
     struct Switch;
@@ -74,7 +75,7 @@ public:
 
     /* (for the snapshot tool: the geometry checks) */
     std::vector<juce::Rectangle<float>> controlBounds() const;
-    std::vector<juce::String> overlaps() const;
+    std::vector<juce::String> overlaps() const override;
 
 private:
     juce::SharedResourcePointer<dfui::Workers> workers;   /* (all cores make the pictures; stopped with the last window) */
@@ -94,6 +95,7 @@ private:
     Loops *loopsWin = nullptr;
     Display *display = nullptr;
     Cables *cables = nullptr;
+    GuiSwitch *guiSwitch = nullptr;
 
     void build();
     juce::Image makeBackground(juce::Rectangle<float> area, float sc);

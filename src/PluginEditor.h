@@ -11,6 +11,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
+#include "ui/Classic.h"
 #include "ui/Panel.h"
 
 namespace plui
@@ -29,6 +30,8 @@ public:
     void mouseMove(const juce::MouseEvent &) override { repaint(); }
     void mouseExit(const juce::MouseEvent &) override { repaint(); }
     std::function<void(float)> onSize;           /* A- / A+ */
+    int gui = GUI_CLASSIC;                       /* (it wears the colours and the letters of the panel under it) */
+    std::function<void(int)> onGui;
 
 private:
     enum { B_PREV, B_NEXT, B_PRESET, B_SAVE, B_SMALLER, B_BIGGER, B_SETUP, NB };
@@ -50,17 +53,26 @@ public:
     ~PilsnerEditor() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0d0c0a)); }
     void resized() override;
-    plui::Panel &getPanel() { return panel; }
+    PanelBase &getPanel() { return *panel; }
+    /* the classic or the new panel: put in, the window in its shape */
+    void showGui(int gui);
+    int guiShown() const { return bar.gui; }
     szoom::Driver &getZoom() { return *zoom; }
 
 private:
     PilsnerProcessor &proc;
     juce::SharedResourcePointer<plui::Shared> shared;   /* (the fonts: alive as long as the window, let go with it) */
+    juce::SharedResourcePointer<plclassic::Shared> sharedClassic;
     plui::Bar bar{proc};
     juce::Component holder;                       /* (the panel's place, under the bar: the zoom works in it) */
-    plui::Panel panel;
+    std::unique_ptr<PanelBase> panel;
     std::unique_ptr<szoom::Driver> zoom;
     bool sized = false;
+    juce::Rectangle<int> screen;
+    double unitsH() const { return panel->units() + plui::Bar::H; }
+    double fitting() const { return juce::jlimit(0.4, 2.0, juce::jmin((screen.getWidth() - 40) / 1600.0, (screen.getHeight() - 90) / unitsH())); }
+    void putPanel(int gui);
+    void putSize(double scale);
 private:
     /* tooltips (the control under the mouse: its name and the manual's line) and the ? button (SwtdHelp.h) */
     swtd::Tips tips { this, "pilsner-23", kTips };

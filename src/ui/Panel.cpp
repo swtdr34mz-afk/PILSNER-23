@@ -230,20 +230,6 @@ void hostMenu(juce::Component &c, juce::RangedAudioParameter *param)
 }
 } // namespace
 
-/* a value moved by hand, within the gesture that is open (SwtdGesture.h: one gesture per action reaches the host) */
-static void moveTo(juce::RangedAudioParameter *param, float v)
-{
-    v = param->convertTo0to1(param->convertFrom0to1(juce::jlimit(0.0f, 1.0f, v)));     /* (a stepped one: onto its step) */
-    if (std::fabs(v - param->getValue()) > 1.0e-6f)
-        param->setValueNotifyingHost(v);
-}
-static void setAtOnce(juce::RangedAudioParameter *param, float v)
-{
-    swtd::gestureBegin(param);
-    moveTo(param, v);
-    swtd::gestureEnd(param);
-}
-
 /* ========================================================================================= Knob === */
 struct Panel::Knob : juce::Component
 {
@@ -325,7 +311,7 @@ struct Panel::Knob : juce::Component
         /* (step by step, so SHIFT pressed on the way makes it finer from there on, without a jump) */
         dragAt = juce::jlimit(0.0f, 1.0f, dragAt + (dragY - e.position.y) / (e.mods.isShiftDown() ? 900.0f : 220.0f));
         dragY = e.position.y;
-        moveTo(param, dragAt);
+        hand::moveTo(param, dragAt);
     }
     void mouseUp(const juce::MouseEvent &) override
     {
@@ -337,7 +323,7 @@ struct Panel::Knob : juce::Component
     {
         if (e.mods.isPopupMenu())
             return;
-        setAtOnce(param, param->getDefaultValue());
+        hand::setAtOnce(param, param->getDefaultValue());
         dragAt = param->getDefaultValue();
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
@@ -346,7 +332,7 @@ struct Panel::Knob : juce::Component
         if (n == 0 || dragging)
             return;
         swtd::gestureTouch(this, param);
-        moveTo(param, value + (float)n * (steps > 1 ? 1.0f / (float)(steps - 1) : 0.02f));
+        hand::moveTo(param, value + (float)n * (steps > 1 ? 1.0f / (float)(steps - 1) : 0.02f));
     }
 };
 
@@ -421,7 +407,7 @@ struct Panel::Switch : juce::Component
         }
         const int want = at(e.position + getPosition().toFloat());
         if (want >= 0 && want != pos)
-            setAtOnce(param, (float)want / (float)(n - 1));
+            hand::setAtOnce(param, (float)want / (float)(n - 1));
     }
 };
 
@@ -1042,6 +1028,7 @@ void Panel::build()
     plates.push_back(unplugAll);
     for (const auto &pt : pins())
         jacks.push_back(add<Jack>(*this, pt.output, pt.index, pt.x, pt.y));
+    guiSwitch = add<GuiSwitch>(*this, GUI_NEW, 1270.0f, 1046.0f, &font, look::colours(shared->skin).legend);
     cables = add<Cables>(*this);
     cables->toFront(false);
 }
@@ -1054,6 +1041,7 @@ void Panel::poll()
         repaint();
     wasMoving = moving;
     if (shared->skin != bgSkin && bgSkin >= 0) {      /* (another colour chosen, here or in another window) */
+        guiSwitch->ink = look::colours(shared->skin).legend;
         bg = {};
         sharp.cache = {};
         repaint();
@@ -1492,3 +1480,19 @@ juce::AudioProcessorParameter *Panel::tipParam(juce::Component &c, juce::String 
 }
 
 } // namespace plui
+
+/* ---- the toggle between the two panels: the rendered one, thrown left or right */
+void GuiSwitch::paint(juce::Graphics &g)
+{
+    juce::SharedResourcePointer<plui::Shared> sh;
+    const auto c = mid - getPosition().toFloat();
+    look::drawPart(g, sh->parts, now == GUI_NEW ? "toggle20" : "toggle00", juce::Rectangle<float>(84.0f, 72.0f).withCentre(c));
+    auto name = [&](const char *t, bool left, bool on) {
+        g.setFont(font(now == GUI_NEW ? 15.0f : 14.0f, true));
+        g.setColour(on ? ink : ink.withMultipliedAlpha(0.55f));
+        auto r = left ? juce::Rectangle<float>(c.x - 112.0f, c.y - 12.0f, 84.0f, 24.0f) : juce::Rectangle<float>(c.x + 28.0f, c.y - 12.0f, 84.0f, 24.0f);
+        g.drawText(t, r, left ? juce::Justification::centredRight : juce::Justification::centredLeft, false);
+    };
+    name("CLASSIC", true, now == GUI_CLASSIC);
+    name("NEW", false, now == GUI_NEW);
+}
