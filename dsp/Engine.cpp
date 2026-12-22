@@ -54,6 +54,25 @@ inline SvfOut svf(float v0, float &ic1, float &ic2, float g, float k)
 inline float gOf(float hz, float sr) { return std::tan(3.14159265f * clampf(hz, 10.0f, sr * 0.45f) / sr); }
 } // namespace
 
+float Engine::Master::shape(float x, float dk, float post)
+{
+    const float o = std::tanh(x * dk) * post;
+    dc = o - dcx + 0.999875f * dc;
+    dcx = o;
+    return std::tanh(dc);
+}
+float Engine::Master::tick(float x, float dk, float post)
+{
+    float h[2], q[4];
+    u1.up(x, h[0], h[1]);
+    u2a.up(h[0], q[0], q[1]);
+    u2a.up(h[1], q[2], q[3]);
+    for (float &v : q)
+        v = shape(v, dk, post);
+    const float a = d2.down(q[0], q[1]), b = d2.down(q[2], q[3]);
+    return d1.down(a, b);
+}
+
 bool Patch::add(int s, int d, int colour)
 {
     if (n >= MAXCABLE || s < 0 || s >= NSRC || d < 0 || d >= NDST)
@@ -149,7 +168,8 @@ void Engine::prepare(float sampleRate)
     sdLp = sdBp = 0.0f;
     hhLp = hhBp = hhHp1 = hhHpX = 0.0f;
     lastPpq = -1.0;
-    dcL = dcR = dcLx = dcRx = 0.0f;
+    masterL = Master();
+    masterR = Master();
 }
 
 void Engine::trigger(int ch, float vel)
@@ -286,7 +306,11 @@ float Engine::voice(int ch, float fm, float cut)
         for (int i = 0; i < 6; ++i) {
             hhPh[i] += (double)(HF[i] * m) / sr;
             hhPh[i] -= std::floor(hhPh[i]);
-            sq += hhPh[i] < 0.5 ? 1.0f : -1.0f;
+            /* (band-limited edges: naive squares folded their overtones back down as a hiss that ignored TUNE) */
+            const double dt = std::min((double)(HF[i] * m) / sr, 0.45);
+            double p2 = hhPh[i] + 0.5;
+            p2 -= std::floor(p2);
+            sq += (hhPh[i] < 0.5 ? 1.0f : -1.0f) + polyBlep(hhPh[i], dt) - polyBlep(p2, dt);
         }
         sq *= 1.0f / 6.0f;
         float metal = param[P_HH_METAL];
@@ -557,15 +581,8 @@ void Engine::processSlice(float *Lo, float *Ro, int n, const Transport &t)
         float oL = dryL + eL * dlyMix + wl * revMix;
         float oR = dryR + eR * dlyMix + wr * revMix;
         /* the master: drive, volume, a soft ceiling; no DC */
-        oL = std::tanh(oL * dk) / (0.7f + 0.3f * dk) * vol;
-        oR = std::tanh(oR * dk) / (0.7f + 0.3f * dk) * vol;
-        float yL = oL - dcLx + 0.9995f * dcL, yR = oR - dcRx + 0.9995f * dcR;
-        dcLx = oL;
-        dcRx = oR;
-        dcL = yL;
-        dcR = yR;
-        yL = std::tanh(yL);
-        yR = std::tanh(yR);
+        const float post = vol / (0.7f + 0.3f * dk);
+        const float yL = masterL.tick(oL, dk, post), yR = masterR.tick(oR, dk, post);
         if (Ro) {
             Lo[i] = yL;
             Ro[i] = yR;

@@ -7,6 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Sound: cleaner hats (the metal's overtones no longer fold back as a hiss that ignores TUNE) and a cleaner master DRIVE, both at the same level as before.
 
 ## 1.5
 - The save window closes after SAVE: it no longer stays on screen

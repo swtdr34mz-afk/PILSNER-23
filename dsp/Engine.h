@@ -165,7 +165,33 @@ private:
         std::vector<float> b;
         int i = 0;
     } apL[2], apR[2];
-    float dcL = 0, dcR = 0, dcLx = 0, dcRx = 0;
+    /* the master's two saturations (DRIVE, the ceiling) and the DC blocker between them, run 4 times oversampled: DRIVE
+     * full on makes harmonics, not aliasing. Polyphase allpass half-bands: no latency worth reporting, no dulled top */
+    struct Half {
+        float z[2][2][3] = {};
+        static float ap(float *s, float a, float x)
+        {
+            float y = a * (x - s[1]) + s[0];
+            s[0] = x;
+            s[1] = y;
+            return y;
+        }
+        float path(int p, float x)
+        {
+            static const float A[2][2] = {{0.07986642623635751f, 0.5453536510711322f},
+                                          {0.28382934487410993f, 0.8344118914807379f}};
+            return ap(z[p][1], A[p][1], ap(z[p][0], A[p][0], x));
+        }
+        void up(float x, float &a, float &b) { a = path(0, x); b = path(1, x); }
+        float down(float a, float b) { const float y = 0.5f * (path(0, a) + d); d = path(1, b); return y; }
+        float d = 0.0f;
+    };
+    struct Master {
+        Half u1, u2a, d1, d2;
+        float dc = 0.0f, dcx = 0.0f;
+        float shape(float x, float dk, float post);
+        float tick(float x, float dk, float post);
+    } masterL, masterR;
 
     void trigger(int ch, float vel);
     float voice(int ch, float fm, float cut);
