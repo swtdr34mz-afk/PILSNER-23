@@ -289,7 +289,6 @@ struct Panel::Switch : juce::Component
     std::unique_ptr<juce::ParameterAttachment> att;
     int n, pos = 0;
     uint32_t seed;
-    static constexpr float SIZE = 1.2f;            /* (the traced switch drawn a fifth larger than modelled) */
     Switch(juce::RangedAudioParameter *p, int positions, float cx, float cy, uint32_t sd) : param(p), n(positions), seed(sd)
     {
         sw = {cx, cy};
@@ -297,7 +296,7 @@ struct Panel::Switch : juce::Component
             if (proc_param_id_matches(p, i))
                 pidx = i;
         /* (wide enough to light the position's name printed to its right) */
-        setBounds(juce::Rectangle<float>(cx - 24.0f, cy - 32.0f, 76.0f, 64.0f).getSmallestIntegerContainer());
+        setBounds(juce::Rectangle<float>(cx - 26.0f, cy - 32.0f, 78.0f, 64.0f).getSmallestIntegerContainer());
         att = std::make_unique<juce::ParameterAttachment>(*param, [this](float v) {
             pos = juce::jlimit(0, n - 1, (int)std::lround(param->convertTo0to1(v) * (float)(n - 1)));
             repaint();
@@ -306,14 +305,8 @@ struct Panel::Switch : juce::Component
     }
     void paint(juce::Graphics &g) override
     {
-        /* the traced switch (Render.h): made once per position, variant and size, shared by all switches */
-        const float want = dfui::bucket(juce::jmin(7.2f, physScale(g) * SIZE));
-        if (shownScale <= 0.0f || !dfui::inMotion())
-            shownScale = want;
-        const int variant = (int)(seed % 3u);
-        auto &img = picture(shownScale, pos, n, variant);
-        auto c = sw - getPosition().toFloat();
-        g.drawImage(img, juce::Rectangle<float>(40.0f * SIZE, 54.0f * SIZE).withCentre(c.translated(0.0f, 5.0f * SIZE)));
+        shared->toggles.load(BinaryData::togglechrome_png, BinaryData::togglechrome_pngSize);
+        shared->toggles.draw(g, sw - getPosition().toFloat(), 1.0f, swtd::ToggleSheet::way(pos, n, true), (int)(seed % 4u));
         /* the position it is in: its printed name lit (white over the black print), a small mark before it */
         const auto *choices = PARAMS[pidx].choices;
         if (choices != nullptr) {
@@ -335,17 +328,7 @@ struct Panel::Switch : juce::Component
     }
     juce::Point<float> sw;
     int pidx = 0;
-    float shownScale = 0.0f;
     juce::SharedResourcePointer<Shared> shared;
-    const juce::Image &picture(float sc, int position, int positions, int variant)
-    {
-        auto &cache = shared->toggles;
-        auto key = std::make_tuple((int)std::lround(sc * 20.0f), position, positions, variant);
-        auto it = cache.find(key);
-        if (it == cache.end())
-            it = cache.emplace(key, dfui::renderToggle(sc, position, positions, variant, PANEL_UNDER)).first;
-        return it->second;
-    }
     void mouseDown(const juce::MouseEvent &e) override
     {
         if (e.mods.isPopupMenu()) {
@@ -1386,7 +1369,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         for (auto *k : knobs)
             ringAt(k->getBounds().toFloat().getCentre(), k->d * 0.5f, 0.3f);
         for (auto *sw : switches)
-            ringAt(sw->sw, 7.6f * Switch::SIZE, 0.16f);
+            ringAt(sw->sw, 9.1f, 0.16f);
     }
     auto metal = juce::Rectangle<float>(dfui::WOOD, 0.0f, (float)W - 2.0f * dfui::WOOD, (float)H);
     dfui::drawScratches(g, metal, 80, 4321u, true);
