@@ -15,6 +15,6 @@ Klang, Parameter-IDs, Presets, Kabel und Loops sind unverändert.
 
 ## Offen
 1. Abnahme, danach `test` und `hold` vom PR nehmen
-2. Beim Release: Homepage-Karte (Bild), Manual (Pads heißen jetzt HIT, Pins mit Pfeilen, LOOPS-Fenster, SETUP: COLOUR/CABLES),
-   danach `TipsText.h`/`ManualText.h` von dort neu holen
+2. Beim Release: Homepage-PR „PILSNER-23: manual and card for the new panel“ (Entwurf) mergen, sobald alle Dateien da sind;
+   das Kartenbild zeichnet cards.yml selbst. `TipsText.h`/`ManualText.h` sind schon vom neuen Manual.
 3. `tools/edit_teaser.py` rechnet noch mit dem alten Panel (1600 x 900)

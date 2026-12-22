@@ -980,6 +980,7 @@ void Panel::build()
             proc.hit(c, v);
             proc.padFlash[c] = juce::Time::getMillisecondCounter() + 90;
         };
+        hitP->name = "HIT";
         plates.push_back(hitP);
         auto *cl = add<Plate>(chX(c) + COL, PLATE_Y, c + 1);
         cl->onDown = [this, c](float) { proc.clearLoop(c); };
