@@ -28,7 +28,7 @@ juce::File Shared::skinFile()
 int Shared::readSkin()
 {
     auto f = skinFile();
-    return f.existsAsFile() ? juce::jlimit(0, look::NSKIN - 1, f.loadFileAsString().trim().getIntValue()) : (int)look::MINT;
+    return f.existsAsFile() ? juce::jlimit(0, look::NSKIN - 1, f.loadFileAsString().trim().getIntValue()) : (int)look::DARK_GREEN;
 }
 void Shared::setSkin(int s)
 {
@@ -147,6 +147,12 @@ std::vector<Ctl> controls()
     v.push_back({P_LFO_SHAPE, RX, 706.0f, C_SWITCH, WD, nullptr});
     return v;
 }
+/* a knob's name, under it */
+juce::String nameOf(const Ctl &c) { return c.label != nullptr ? juce::String(c.label) : juce::String(PARAMS[c.param].label); }
+float nameY(const Ctl &c) { return c.y + c.d * 0.5f + (c.kind == C_BLACK ? 13.0f : c.d < 50.0f ? 12.0f : c.param == P_WR_RATE ? 32.0f : 14.0f); }
+float nameW(const Ctl &c) { return c.param == P_WR_RATE ? 116.0f : c.d < 50.0f ? 88.0f : 100.0f; }
+/* (light print on a dark coat: what stands in a part's shadow is printed once more above it, so it stays readable) */
+bool lightPrint(int skin) { return look::colours(skin).legend.getPerceivedBrightness() > 0.5f; }
 constexpr float TOGGLE = 1.2f;                             /* (the toggles drawn a fifth larger than modelled) */
 /* where a switch's position's name is printed: in a row under it, the row's middle under the switch */
 juce::Point<float> choiceAt(const Ctl &c, int pos)
@@ -240,6 +246,12 @@ struct Panel::Knob : juce::Component
     juce::SharedResourcePointer<Shared> shared;
     juce::Image cache;
     float cacheAngle = -100.0f, cacheScale = 0.0f;
+    Ctl ctl{};
+    void again(juce::Graphics &g)
+    {
+        if (lightPrint(shared->skin))
+            text(g, nameOf(ctl), ctl.x - (float)getX(), nameY(ctl) - (float)getY(), PRINT, look::colours(shared->skin).legend, true, nameW(ctl));
+    }
 
     Knob(juce::RangedAudioParameter *p, float cx, float cy, float dia, bool isBlack, uint32_t sd, int nSteps)
         : param(p), d(dia), black(isBlack), seed(sd), steps(nSteps), mid(cx, cy), view(look::viewAt({cx, cy}, (float)W, (float)H))
@@ -265,6 +277,7 @@ struct Panel::Knob : juce::Component
         const float a = angle();
         if (!black) {
             look::drawWhiteKnob(g, shared->parts, c, d, view, a, seed);
+            again(g);
             return;
         }
         const float density = physScale(g);
@@ -276,6 +289,7 @@ struct Panel::Knob : juce::Component
         }
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
         g.drawImage(cache, juce::Rectangle<float>(d * look::BLACK_PIC, d * look::BLACK_PIC).withCentre(c));
+        again(g);
     }
     bool hitTest(int x, int y) override { return (mid - getPosition().toFloat()).getDistanceFrom({(float)x, (float)y}) < d * 0.5f; }
     void mouseDown(const juce::MouseEvent &e) override
@@ -319,9 +333,9 @@ static void litName(juce::Graphics &g, const juce::String &t, juce::Point<float>
 {
     const auto &col = look::colours(skin);
     const float w = textWidth(t, SMALL, true) + 9.0f;
-    g.setColour(col.ink);
+    g.setColour(col.plate);
     g.fillRoundedRectangle(juce::Rectangle<float>(w, 18.0f).withCentre(at), 3.5f);
-    text(g, t, at.x, at.y, SMALL, col.print, true, 60.0f);
+    text(g, t, at.x, at.y, SMALL, col.onPlate, true, 60.0f);
 }
 
 /* ======================================================================================= Switch === */
@@ -357,6 +371,12 @@ struct Panel::Switch : juce::Component
         const auto o = getPosition().toFloat();
         const int p3 = n == 3 ? pos : pos * 2;
         look::drawPart(g, shared->parts, "toggle" + juce::String(p3) + juce::String((int)(seed % 2u)), juce::Rectangle<float>(84.0f * TOGGLE, 72.0f * TOGGLE).withCentre(sw - o));
+        if (lightPrint(shared->skin))
+            for (int i = 0; i < n; ++i)
+                if (i != pos) {
+                    const auto at = choiceAt(ctl, i) - o;
+                    text(g, PARAMS[ctl.param].choices[i], at.x, at.y, SMALL, look::colours(shared->skin).legend, true, 60.0f);
+                }
         litName(g, PARAMS[ctl.param].choices[pos], choiceAt(ctl, pos) - o, shared->skin);
     }
     int at(juce::Point<float> p) const         /* (in the panel) which position is meant; -1: beside it */
@@ -943,6 +963,8 @@ void Panel::build()
             switches.push_back(add<Switch>(prm, c, seed >> 7));
         else
             knobs.push_back(add<Knob>(prm, c.x, c.y, c.d, c.kind == C_BLACK, seed, c.kind == C_STEPPED ? PARAMS[c.param].steps : 0));
+        if (c.kind != C_SWITCH)
+            knobs.back()->ctl = c;
     }
     auto led = [this](float x, float y, float s, int col, std::function<float()> f) {
         auto *l = add<Led>(x, y, s, col);
@@ -1169,14 +1191,14 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
     {
         juce::Graphics g(ink);
         g.addTransform(juce::AffineTransform::translation(-area.getX(), -area.getY()).scaled(sc));
-        const auto INK = col.ink;
+        const auto INK = col.legend;
         /* the names on the frame */
         for (size_t i = 0; i < secs.size(); ++i)
             text(g, secs[i].name, pills[i].getCentreX(), pills[i].getCentreY(), 17.5f, col.print, true, 200.0f);
         /* the legends under the knobs, their first and last marks */
         for (const auto &c : controls()) {
             const ParamDef &d = PARAMS[c.param];
-            const juce::String name = c.label != nullptr ? juce::String(c.label) : juce::String(d.label);
+            const juce::String name = nameOf(c);
             if (c.kind == C_SWITCH) {
                 for (int k = 0; k < d.steps; ++k) {
                     const auto at = choiceAt(c, k);
@@ -1185,16 +1207,16 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
                 text(g, name, c.x, c.y - 28.0f, PRINT, INK, true, 116.0f);
                 continue;
             }
-            const float r = c.d * 0.5f, ly = c.kind == C_BLACK ? c.y + r + 13.0f : (c.d < 50.0f ? c.y + r + 12.0f : c.y + r + 14.0f);
+            const float r = c.d * 0.5f;
             if (c.param == P_WR_RATE) {
                 for (int k = 0; k < d.steps; ++k) {
                     const float a = ((float)k / (float)(d.steps - 1) * 2.0f - 1.0f) * KNOB_ARC, rr = r + (k == 0 || k == d.steps - 1 ? 17.0f : 21.0f);
                     text(g, WR_RATE_NAME[k], c.x + std::sin(a) * rr * 1.08f, c.y - std::cos(a) * rr, 14.5f, INK, true, 40.0f);
                 }
-                text(g, name, c.x, c.y + r + 32.0f, PRINT, INK, true, 116.0f);
+                text(g, name, c.x, nameY(c), PRINT, INK, true, nameW(c));
                 continue;
             }
-            text(g, name, c.x, ly, PRINT, INK, true, c.d < 50.0f ? 88.0f : 100.0f);
+            text(g, name, c.x, nameY(c), PRINT, INK, true, nameW(c));
             g.setColour(INK);
             for (int k = -1; k <= 1; ++k) {
                 if (k == 0 && d.kind != K_BIPOLAR)

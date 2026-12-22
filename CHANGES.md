@@ -7,7 +7,7 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- New look: the panel is laid out like the real thing now - a light case (mint, or white: SETUP, COLOUR), a black printed frame, white-capped and black pointer knobs, steel pins, toggles and touch plates, all modelled in 3D and rendered under one lamp
+- New look: the panel is laid out like the real thing now - four colours to choose from (SETUP, COLOUR: dark green, graphite, mint, white), a black printed frame, white-capped and black pointer knobs, steel pins, toggles and touch plates, all modelled in 3D and rendered under one lamp
 - The patch pins sit right beside what they belong to: an arrow into a pin is an input, an arrow out of it an output. All your patches and presets stay as they were
 - New: all four loops in one window - hits, play heads and lengths at a glance
 - New: SETUP, CABLES: see-through cables, for a free view of the knobs under them

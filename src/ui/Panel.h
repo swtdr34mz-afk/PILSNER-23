@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
-/* The panel, 1600 x 1080 units: one coat of paint (mint or white, Look.h), a black printed frame round the sections, the
+/* The panel, 1600 x 1080 units: one coat of paint (four colours, Look.h), a black printed frame round the sections, the
  * pins of the patch field right beside what they belong to. The static parts (the coat, the print, dust) are one picture,
  * made again only when the size or the colour changes; knobs, toggles, plates, LEDs, windows, pins and the cables are
  * their own components above it.
@@ -26,7 +26,7 @@ struct Shared {
     juce::Typeface::Ptr semi, bold;
     look::Parts parts;
     juce::Image logo;
-    int skin = look::MINT;               /* (kept for all instances, in colour.txt beside the window's size) */
+    int skin = look::DARK_GREEN;               /* (kept for all instances, in colour.txt beside the window's size) */
     bool faintCables = false;
     void setSkin(int s);
 

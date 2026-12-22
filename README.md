@@ -55,7 +55,7 @@ The pins sit beside what they belong to. Drag from one to another to patch - an 
 Pulling a cable's end off an input takes it away (or to another input). Double-click a pin: everything on it is
 unplugged; right-click: its cables, one by one. UNPLUG ALL clears the field.
 
-- **Colour, cables:** SETUP has the case's colour (MINT, WHITE) and see-through cables.
+- **Colour, cables:** SETUP has the case's colour (DARK GREEN, GRAPHITE, MINT, WHITE) and see-through cables.
 - **Tooltips:** hold the mouse over a control: its name and one line on what it does. The **?** opens the manual and switches the tooltips off and on (for all swtdr34mz plugins).
 
 **WIRRWARR** is a shift register (8 or 16 bits) that repeats its pattern - and with CHAOS turned up, forgets a bit

@@ -11,10 +11,11 @@
 
 namespace look
 {
-enum Skin { MINT, WHITE, NSKIN };
+enum Skin { DARK_GREEN, GRAPHITE, MINT, WHITE, NSKIN };
 extern const char *const SKIN_NAME[NSKIN];
 struct Palette {
-    juce::Colour paint, ink, print, lit;     /* the coat; the frame and the legends; the names on the frame; the bar's light */
+    juce::Colour paint, ink, print, lit;     /* the coat; the frame; the names on the frame; the bar's light */
+    juce::Colour legend, plate, onPlate;     /* the legends on the coat; the plate under a switch's lit name, the name on it */
 };
 const Palette &colours(int skin);
 

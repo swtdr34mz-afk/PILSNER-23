@@ -10,12 +10,16 @@ namespace look
 using juce::Colour;
 using juce::Image;
 
-const char *const SKIN_NAME[NSKIN] = {"MINT", "WHITE"};
+const char *const SKIN_NAME[NSKIN] = {"DARK GREEN", "GRAPHITE", "MINT", "WHITE"};
 const Palette &colours(int skin)
 {
-    static const Palette C[NSKIN] = {{Colour(0xffb4d6be), Colour(0xff131916), Colour(0xffc6e6cf), Colour(0xffa9dcb8)},
-                                     {Colour(0xffd3d5d6), Colour(0xff131415), Colour(0xffe6e8e9), Colour(0xffdfe3e6)}};
-    return C[skin == WHITE ? WHITE : MINT];
+    using C = Colour;
+    static const Palette P[NSKIN] = {
+        {C(0xff35534a), C(0xff131916), C(0xffb9dcc4), C(0xff8fc7a5), C(0xffcfe6d6), C(0xffb9dcc4), C(0xff14201b)},
+        {C(0xff45494b), C(0xff131415), C(0xffd3d8d8), C(0xffc3cbcb), C(0xffdfe3e2), C(0xffd0d5d5), C(0xff17191a)},
+        {C(0xff86ab94), C(0xff131916), C(0xffb4d6be), C(0xff9accaa), C(0xff101613), C(0xff131916), C(0xffb9dcc4)},
+        {C(0xffa9adae), C(0xff131415), C(0xffd3d5d6), C(0xffcfd4d6), C(0xff131415), C(0xff131415), C(0xffe0e2e3)}};
+    return P[juce::jlimit(0, NSKIN - 1, skin)];
 }
 
 /* ------------------------------------------------------------------------------- the parts --- */
