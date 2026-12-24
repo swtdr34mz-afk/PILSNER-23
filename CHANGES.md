@@ -7,6 +7,8 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
+- Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
+- While you drag the window's corner one picture is stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
 
 ## 2.1
 - UNDO and REDO in the top bar, for loops, cables and presets (Ctrl/Cmd + Z, with Shift to go forward). <!-- no-announce -->

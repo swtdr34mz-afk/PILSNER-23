@@ -4,6 +4,7 @@
 #include "Render.h"
 #include "BinaryData.h"
 #include <cmath>
+#include "../../common/SwtdPicture.h"
 
 namespace look
 {
@@ -43,10 +44,10 @@ static Image load(const juce::String &name)
 {
     int n = 0;
     const char *d = BinaryData::getNamedResource((name + "_png").toRawUTF8(), n);
-    Image im = d != nullptr ? juce::ImageFileFormat::loadFrom(d, (size_t)n) : Image();
+    Image im = d != nullptr ? swtd::soft(juce::ImageFileFormat::loadFrom(d, (size_t)n)) : Image();
     jassert(im.isValid());
     if (im.isNull())
-        im = Image(Image::ARGB, 2, 2, true);
+        im = swtd::picture(Image::ARGB, 2, 2, true);
     return juce::SoftwareImageType().convert(im.convertedToFormat(Image::ARGB));
 }
 

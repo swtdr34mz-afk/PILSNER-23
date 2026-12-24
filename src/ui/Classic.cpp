@@ -7,6 +7,7 @@
 #include <cmath>
 #include <map>
 #include <tuple>
+#include "../../common/SwtdPicture.h"
 
 using namespace pl;
 using dfui::renderKnob;
@@ -1210,7 +1211,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
     dfui::addFingerprints(img, sc, {{165, 420}, {640, 410}, {1150, 270}, {900, 190}, {1480, 360}, {420, 300}, {1300, 120},
                                     {300, 700}, {980, 590}, {700, 560}, {1360, 720}, {120, 600}}, 91u, area.getTopLeft());
 
-    juce::Image ink(juce::Image::ARGB, img.getWidth(), img.getHeight(), true);
+    juce::Image ink = swtd::picture(juce::Image::ARGB, img.getWidth(), img.getHeight(), true);
     {
         juce::Graphics g(ink);
         g.addTransform(juce::AffineTransform::translation(-area.getX(), -area.getY()).scaled(sc));
@@ -1457,7 +1458,7 @@ std::vector<juce::String> Panel::overlaps() const
 {
     std::vector<juce::Rectangle<float>> labels;
     {
-        juce::Image tiny(juce::Image::ARGB, 8, 8, true);
+        juce::Image tiny = swtd::picture(juce::Image::ARGB, 8, 8, true);
         printed = &labels;
         const_cast<Panel *>(this)->makeBackground({0.0f, 0.0f, 8.0f, 8.0f}, 1.0f);
         printed = nullptr;

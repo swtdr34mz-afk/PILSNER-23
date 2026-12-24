@@ -13,6 +13,7 @@
 #include "SectionZoom.h"
 #include "ui/Classic.h"
 #include "ui/Panel.h"
+#include "../common/SwtdPicture.h"
 
 namespace plui
 {
@@ -80,4 +81,5 @@ private:
     swtd::Tips tips { this, "pilsner-23", kTips };
     swtd::ValueEntry values { this, tips };     /* Cmd/Ctrl-click a control: type its value */
     swtd::HelpButton help { "pilsner-23" };
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
 };

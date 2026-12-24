@@ -7,6 +7,7 @@
 #include <cmath>
 #include <map>
 #include <tuple>
+#include "../../common/SwtdPicture.h"
 
 using namespace pl;
 
@@ -1344,7 +1345,7 @@ void Panel::drawSticker(juce::Graphics &g)
     g.setGradientFill(ColourGradient(Colour(0xff1d1f1f), r.getX(), r.getY(), Colour(0xff0e0f0f), r.getRight(), r.getBottom(), false));
     g.fillRoundedRectangle(r, 3.0f);
     if (shared->logo.isNull())
-        shared->logo = ImageFileFormat::loadFrom(BinaryData::logo_jpg, (size_t)BinaryData::logo_jpgSize);
+        shared->logo = swtd::soft(ImageFileFormat::loadFrom(BinaryData::logo_jpg, (size_t)BinaryData::logo_jpgSize));
     {
         Graphics::ScopedSaveState s2(g);
         auto lr = Rectangle<float>(27.0f, 27.0f).withPosition(r.getX() + 4.0f, r.getY() + 3.0f);
@@ -1431,7 +1432,7 @@ std::vector<juce::String> Panel::overlaps() const
 {
     std::vector<juce::Rectangle<float>> labels;
     {
-        juce::Image tiny(juce::Image::ARGB, 8, 8, true);
+        juce::Image tiny = swtd::picture(juce::Image::ARGB, 8, 8, true);
         printed = &labels;
         const_cast<Panel *>(this)->makeBackground({0.0f, 0.0f, 8.0f, 8.0f}, 1.0f);
         printed = nullptr;
