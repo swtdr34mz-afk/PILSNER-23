@@ -10,6 +10,10 @@ Discord post follow.
 - Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
 - While you drag the window's corner one picture is stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
 
+## 2.1
+- UNDO and REDO in the top bar, for loops, cables and presets (Ctrl/Cmd + Z, with Shift to go forward). <!-- no-announce -->
+- In D4WN, BEAT shows the four loops as steps: each hit keeps its loudness and its own timing, and the cables play along. <!-- no-announce -->
+
 ## 2.0
 - The classic red panel is back, and it is the one you see when you open the plugin
 - The new panel stays as an option: flip the CLASSIC / NEW toggle at the bottom right. Your choice is remembered, and sound, patches and presets are the same on both

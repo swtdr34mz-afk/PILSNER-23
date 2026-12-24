@@ -182,6 +182,48 @@ void Engine::trigger(int ch, float vel)
         sdPh1 = sdPh2 = 0.0;
 }
 
+int loopStep(float pos, int steps)
+{
+    return steps > 0 ? (int)std::floor(pos * 4.0f + 0.1f) % steps : 0;
+}
+
+int loopVel(const Loop &l, int step, int steps)
+{
+    int v = 0;
+    for (int i = 0; i < l.n; ++i)
+        if (l.pos[i] * 4.0f < (float)steps && loopStep(l.pos[i], steps) == step)
+            v = std::max(v, std::max(1, std::min(127, (int)std::lround(l.vel[i] * 127.0f))));
+    return v;
+}
+
+bool Engine::hostHit(int ch, int set, double beats, const float *par)
+{
+    if (ch < 0 || ch >= NCH || set < 0 || set >= NSET)
+        return false;
+    const Loop &l = loopOf(set, ch);
+    int len[NCH], all = 16;
+    for (int c = 0; c < NCH; ++c) {
+        len[c] = (int)std::lround(LEN_BEATS[stepOf(P_LP1_LEN + c, par[P_LP1_LEN + c])] * 4.0f);
+        if (all > 0)
+            all = swtd::leadRound(all, len[c]);
+    }
+    const int at = grid.place(set, std::max(16, all), beats, [&](int k) { return loopVel(l, k % len[ch], len[ch]) > 0; });
+    if (at < 0)
+        return false;
+    const double base = (double)swtd::LeadGrid::sixteenth(beats) * 0.25;
+    for (int i = 0; i < l.n; ++i) {
+        if (l.pos[i] * 4.0f >= (float)len[ch] || loopStep(l.pos[i], len[ch]) != at % len[ch])
+            continue;
+        if (skipCh[ch] >= 0.0f && std::fabs(l.pos[i] - skipCh[ch]) < 1e-4f) {      /* (just played by hand and recorded here) */
+            skipCh[ch] = -1.0f;
+            continue;
+        }
+        const double off = (double)l.pos[i] - (at % len[ch]) * 0.25;
+        due.push(base + (off > 0.0 && off < 0.25 ? off : 0.0), ch, {l.vel[i]});
+    }
+    return true;
+}
+
 void Engine::hit(int ch, float vel)
 {
     if (ch < 0 || ch >= NCH)
@@ -382,6 +424,14 @@ void Engine::processSlice(float *Lo, float *Ro, int n, const Transport &t)
             clkPrevIdx[i] = -1;
         wrPrevIdx = -1;
     }
+    int nnow = 0;
+    if (led && running)
+        due.take(t.ppq + (double)(n - 1) * beatsPerSample + 1.0e-9, [&](double at, int c, const Due &h) {
+            if (nnow < 64)
+                nows[nnow++] = {at, c, h.vel};
+        });
+    else
+        due.clear();
     float blockMax[NSRC] = {};
     const float lfoInc = lfoHz(param[P_LFO_RATE]) / sr;
     const int lfoShape = stepOf(P_LFO_SHAPE, param[P_LFO_SHAPE]);
@@ -426,7 +476,15 @@ void Engine::processSlice(float *Lo, float *Ro, int n, const Transport &t)
             const double L = (double)LEN_BEATS[stepOf(P_LP1_LEN + c, param[P_LP1_LEN + c])];
             double ph = std::fmod(ppq, L);
             double pv = loopPrev[c];
-            if (pv >= 0.0) {
+            if (led) {
+                for (int k = 0; k < nnow; ++k)
+                    if (nows[k].ch == c && ppq >= nows[k].at - 1.0e-9) {
+                        loopGate[c] = 0.005f * sr;
+                        loopVelHeld[c] = nows[k].vel;
+                        fired[c].fetch_add(1, std::memory_order_relaxed);
+                        nows[k].ch = -1;
+                    }
+            } else if (pv >= 0.0) {
                 const Loop &lp = loops[c];
                 for (int e = 0; e < lp.n; ++e) {
                     double p = lp.pos[e];
@@ -439,6 +497,7 @@ void Engine::processSlice(float *Lo, float *Ro, int n, const Transport &t)
                     }
                     loopGate[c] = 0.005f * sr;
                     loopVelHeld[c] = lp.vel[e];
+                    fired[c].fetch_add(1, std::memory_order_relaxed);
                 }
             }
             loopPrev[c] = ph;

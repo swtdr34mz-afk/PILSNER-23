@@ -998,7 +998,7 @@ void Panel::build()
         r->lit = [this, c] { return proc.rec[c].load() ? 1.0f : 0.0f; };
         r->onDown = [this, c] {
             bool on = !proc.rec[c].load();
-            proc.rec[c] = on;
+            proc.setRec(c, on);
             /* (recording wants the loops running: with the host stopped, the panel's own clock starts) */
             if (on && !proc.hostPlaying.load())
                 proc.setInternalPlay(true);

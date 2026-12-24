@@ -448,7 +448,7 @@ struct Panel::RecSwitch : juce::Component
             return;
         const float x = e.position.x + (float)getX() - sw.x;
         const bool want = x < -22.0f ? true : (x > 22.0f ? false : !proc.rec[ch].load());
-        proc.rec[ch] = want;
+        proc.setRec(ch, want);
         /* (recording wants the loops running: with the host stopped, the panel's own clock starts) */
         if (want && !proc.hostPlaying.load())
             proc.setInternalPlay(true);

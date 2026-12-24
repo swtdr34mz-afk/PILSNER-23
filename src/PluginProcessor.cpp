@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
 #include "SwtdLink.h"
 #include "PluginEditor.h"
 #include "SwtdFolder.h"
@@ -151,10 +152,70 @@ void PilsnerProcessor::applyPreset(const std::vector<float> &v, const Patch &p, 
         engine->loops[c] = loops[c];
 }
 
+PilsnerProcessor::Kept PilsnerProcessor::keep() const
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    Kept k;
+    k.patch = patchUi;
+    k.colour = nextColour;
+    for (int c = 0; c < NCH; ++c)
+        k.loops[c] = engine->loops[c];
+    return k;
+}
+
+void PilsnerProcessor::putBack(const Kept &k)
+{
+    const juce::SpinLock::ScopedLockType l(lock);
+    patchUi = k.patch;
+    nextColour = k.colour;
+    patchVersion.fetch_add(1);
+    for (int c = 0; c < NCH; ++c)
+        engine->loops[c] = k.loops[c];
+}
+
+void PilsnerProcessor::beforePatch(const char *what)
+{
+    history.before(what, what, [this]() -> swtd::History::Restore {
+        return [this, k = std::make_shared<Kept>(keep())] { putBack(*k); };
+    });
+}
+
+void PilsnerProcessor::beforePreset()
+{
+    history.before("preset", "PRESET", [this]() -> swtd::History::Restore {
+        std::vector<float> v;
+        for (auto *p : params)
+            v.push_back(p->getValue());
+        return [this, v, k = std::make_shared<Kept>(keep()), was = currentPreset.load(), base = presetLoaded] {
+            currentPreset = was;
+            presetLoaded = base;
+            for (int i = 0; i < NPARAM; ++i)
+                if (i != P_TEMPO && params[i]->getValue() != v[(size_t)i]) {
+                    swtd::gestureBegin(params[i]);
+                    params[i]->setValueNotifyingHost(v[(size_t)i]);
+                    swtd::gestureEnd(params[i]);
+                }
+            putBack(*k);
+        };
+    });
+}
+
+void PilsnerProcessor::setRec(int ch, bool on)
+{
+    if (on && !rec[ch].load()) {
+        history.close();
+        beforePatch("RECORDING");
+        history.close();
+    }
+    rec[ch] = on;
+}
+
 void PilsnerProcessor::setCurrentProgram(int index)
 {
     if (index < 0 || index >= getNumPrograms())
         return;
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        beforePreset();
     currentPreset = index;
     auto v = valuesOf(index);
     /* (the tempo stays as it is: a preset is a sound, the song's tempo is the song's) */
@@ -260,6 +321,7 @@ Patch PilsnerProcessor::patchCopy() const
 
 bool PilsnerProcessor::addCable(int src, int dst, int colour)
 {
+    beforePatch("CABLES");
     const juce::SpinLock::ScopedLockType l(lock);
     if (!patchUi.add(src, dst, colour >= 0 ? colour % 8 : nextColour))
         return false;
@@ -271,6 +333,7 @@ bool PilsnerProcessor::addCable(int src, int dst, int colour)
 
 void PilsnerProcessor::removeCable(int index)
 {
+    beforePatch("CABLES");
     const juce::SpinLock::ScopedLockType l(lock);
     patchUi.removeAt(index);
     patchVersion.fetch_add(1);
@@ -278,6 +341,7 @@ void PilsnerProcessor::removeCable(int index)
 
 void PilsnerProcessor::clearCables()
 {
+    beforePatch("CABLES");
     const juce::SpinLock::ScopedLockType l(lock);
     patchUi.clear();
     patchVersion.fetch_add(1);
@@ -291,12 +355,14 @@ Loop PilsnerProcessor::loopCopy(int ch) const
 
 void PilsnerProcessor::clearLoop(int ch)
 {
+    beforePatch("CLEAR");
     const juce::SpinLock::ScopedLockType l(lock);
     engine->loops[juce::jlimit(0, NCH - 1, ch)].clear();
 }
 
 void PilsnerProcessor::setLoop(int ch, const Loop &lp)
 {
+    beforePatch("LOOP");
     const juce::SpinLock::ScopedLockType l(lock);
     engine->loops[juce::jlimit(0, NCH - 1, ch)] = lp;
 }
@@ -336,21 +402,113 @@ bool PilsnerProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 
 void PilsnerProcessor::prepareToPlay(double sampleRate, int)
 {
-    heldMidi.ensureSize(4096);
-    heldMidi.clear();
+    heldMidi.kept.ensureSize(4096);
+    heldMidi.kept.clear();
+    heldMidi.samples = 0;
     const juce::SpinLock::ScopedLockType l(lock);
-    Loop keep[NCH];
+    Loop stay[NCH];
     for (int c = 0; c < NCH; ++c)
-        keep[c] = engine->loops[c];
+        stay[c] = engine->loops[c];
     engine->prepare((float)sampleRate);
     for (int c = 0; c < NCH; ++c)
-        engine->loops[c] = keep[c];
+        engine->loops[c] = stay[c];
     patchVersionEngine = 0;
     internalPpq = 0.0;
 }
 
-void PilsnerProcessor::handleMidi(const juce::MidiMessage &m)
+/* SWTD Link, for a host that leads: the loops on a grid of sixteenths, and the host's own variations of them */
+static int linkRound(juce::RangedAudioParameter *const *params, int *len)
 {
+    int all = 16;
+    for (int c = 0; c < NCH; ++c) {
+        len[c] = (int)std::lround(LEN_BEATS[stepOf(P_LP1_LEN + c, params[P_LP1_LEN + c]->getValue())] * 4.0f);
+        if (all > 0)
+            all = swtd::leadRound(all, len[c]);
+    }
+    return all;
+}
+
+void PilsnerProcessor::writeLink(juce::XmlElement &xml) const
+{
+    int len[NCH];
+    const int all = linkRound(params, len);
+    if (all == 0) { swtd::link::whole(xml, false); return; }      /* (loops of 5 and 7 beats: never round in 4 bars, they play themselves) */
+    std::vector<swtd::link::Pattern> ps;
+    for (int s = 0; s < Engine::NSET; ++s) {
+        swtd::link::Pattern q;
+        q.n = s; q.length = all;
+        q.name = s == 0 ? juce::String("LOOPS") : "LOOPS " + juce::String(s + 1);
+        bool any = s == 0;
+        for (int c = 0; c < NCH; ++c) {
+            Loop l;
+            { const juce::SpinLock::ScopedLockType lk(lock); l = engine->loopOf(s, c); }
+            swtd::link::Row w;
+            w.note = noteOf(c);
+            for (int k = 0; k < all; ++k) {
+                w.steps.push_back(loopVel(l, k % len[c], len[c]));
+                w.chance.push_back(100);
+                any = any || w.steps.back() > 0;
+            }
+            q.rows.push_back(w);
+        }
+        if (any) ps.push_back(q);
+    }
+    swtd::link::whole(xml, true, ps);
+}
+
+/* SWTD Link: a channel's loop as the host has it now, or a set of loops copied (audio thread, under the lock). What did not
+   change keeps its own timing; where the grid shows a short loop several times, the place that changed counts */
+bool PilsnerProcessor::hostMessage(const juce::MidiMessage &m)
+{
+    int set = 0, note = 0, n = 0, len[NCH];
+    juce::uint8 vel[64], prob[64];
+    const int kind = swtd::link::readHost(m, set, note, n, vel, prob, 64);
+    if (kind == 0)
+        return false;
+    if (kind == 3) {
+        for (int c = 0; c < NCH; ++c)
+            engine->loopOf(note, c) = engine->loopOf(set, c);
+        return true;
+    }
+    linkRound(params, len);
+    for (int c = 0; c < NCH; ++c) {
+        if (noteOf(c) != note)
+            continue;
+        Loop &l = engine->loopOf(set, c);
+        const Loop was = l;
+        for (int i = 0; i < n; ++i) {
+            const int k = i % len[c], old = loopVel(was, k, len[c]);
+            if (old == vel[i])
+                continue;
+            if (vel[i] == 0) {
+                Loop left;
+                for (int e = 0; e < l.n; ++e)
+                    if (l.pos[e] * 4.0f >= (float)len[c] || loopStep(l.pos[e], len[c]) != k) {
+                        left.pos[left.n] = l.pos[e];
+                        left.vel[left.n++] = l.vel[e];
+                    }
+                l = left;
+            } else if (old > 0) {
+                for (int e = 0; e < l.n; ++e)
+                    if (l.pos[e] * 4.0f < (float)len[c] && loopStep(l.pos[e], len[c]) == k)
+                        l.vel[e] = juce::jlimit(0.01f, 1.0f, was.n > e ? was.vel[e] * (float)vel[i] / (float)old : (float)vel[i] / 127.0f);
+            } else
+                l.add((float)k * 0.25f, (float)vel[i] / 127.0f);
+        }
+    }
+    return true;
+}
+
+void PilsnerProcessor::handleMidi(const juce::MidiMessage &m, double beats)
+{
+    if (m.isSysEx()) {
+        hostMessage(m);
+        return;
+    }
+    if (engine->led && m.isNoteOn())
+        for (int c = 0; c < NCH; ++c)
+            if (m.getNoteNumber() == noteOf(c) && engine->hostHit(c, m.getChannel() - 1, beats, parNow))
+                return;
     if (!m.isNoteOn())
         return;
     for (int c = 0; c < NCH; ++c)
@@ -366,7 +524,7 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
     const int n = buffer.getNumSamples();
     Engine &e = *engine;
     for (int p = 0; p < NPARAM; ++p)
-        e.setParam(p, params[p]->getValue());
+        e.setParam(p, parNow[p] = params[p]->getValue());
 
     /* the clock: the host's while it plays; else the panel's own (the host's tempo if it has one) */
     Transport t;
@@ -384,6 +542,7 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
         }
     if (wrapperType == wrapperType_Standalone)
         hostPlay = false;
+    e.led = beat.load() && hostPlay;             /* (linked and the DAW stands: RUN plays the loops, to try things) */
     if (dawMode.load()) {                        /* (DAW: the loops quiet, the notes play the channels) */
         hostPlay = false;
         internalPlay.store(false);
@@ -424,8 +583,7 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
     const juce::SpinLock::ScopedTryLockType lk(lock);
     if (!lk.isLocked()) {
         /* the panel is changing the patch this instant: this block plays on, its notes come with the next one */
-        if (heldMidi.data.size() < 1024)
-            heldMidi.addEvents(midi, 0, n, 0);
+        heldMidi.keep(midi, n, t.ppq);
         e.process(L, R, n, t);
     } else {
         if (patchVersionEngine != patchVersion.load()) {
@@ -447,9 +605,7 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
                 e.hit(hits[(size_t)(b + i)].ch, hits[(size_t)(b + i)].vel);
             hitFifo.finishedRead(cnt + m2);
         }
-        for (const auto meta : heldMidi)
-            handleMidi(meta.getMessage());
-        heldMidi.clear();
+        heldMidi.give(spb, [this](const juce::MidiMessage &m, double beats) { handleMidi(m, beats); });
         int at = 0;
         for (const auto meta : midi) {
             int pos = juce::jlimit(0, n, meta.samplePosition);
@@ -460,7 +616,7 @@ void PilsnerProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Midi
                 e.process(L + at, R ? R + at : nullptr, pos - at, seg);
                 at = pos;
             }
-            handleMidi(meta.getMessage());
+            handleMidi(meta.getMessage(), t.ppq + at * spb);
         }
         if (at < n) {
             Transport seg = t;
@@ -494,10 +650,17 @@ void PilsnerProcessor::getStateInformation(juce::MemoryBlock &destData)
     xml->setAttribute("cables", patchToString(patchCopy()));
     for (int c = 0; c < NCH; ++c)
         xml->setAttribute("loop" + juce::String(c + 1), loopToString(loopCopy(c)));
+    for (int s = 1; s < Engine::NSET; ++s)          /* (D4WN's variations of the loops) */
+        for (int c = 0; c < NCH; ++c) {
+            Loop l;
+            { const juce::SpinLock::ScopedLockType lk(lock); l = engine->loopOf(s, c); }
+            if (l.n > 0)
+                xml->setAttribute("set" + juce::String(s) + "loop" + juce::String(c + 1), loopToString(l));
+        }
     xml->setAttribute("preset", currentPreset.load());
     xml->setAttribute("outs", splitOuts.load() ? "SPLIT" : "MIX");
     xml->setAttribute("midimap", gmMap.load() ? "GM" : "OLD");
-    xml->setAttribute("mode", dawMode.load() ? "DAW" : "DAWLESS");
+    xml->setAttribute("mode", beat.load() ? "BEAT" : dawMode.load() ? "DAW" : "DAWLESS");
     xml->setAttribute("uiScale", (double)uiScale.load());
     xml->setAttribute("ownTempo", ownTempo.load());
     xml->setAttribute("uiScaleSet", uiScaleSet.load());
@@ -511,8 +674,8 @@ void PilsnerProcessor::getStateInformation(juce::MemoryBlock &destData)
             v.params = swtd::link::knobs(*this, juce::StringArray::fromTokens(words[i], " ", ""));
             vs.push_back(v);
         }
-        swtd::link::write(*xml, vs, "mode", "DAW");
-        
+        swtd::link::write(*xml, vs, "mode", "BEAT");
+        writeLink(*xml);
     }
     copyXmlToBinary(*xml, destData);
 }
@@ -529,6 +692,17 @@ void PilsnerProcessor::setStateInformation(const void *data, int sizeInBytes)
     splitOuts = xml->getStringAttribute("outs", "MIX") == "SPLIT";
     gmMap = xml->getStringAttribute("midimap", "OLD") == "GM";   /* (a project from before keeps the old map) */
     dawMode = xml->getStringAttribute("mode", "DAWLESS") == "DAW";
+    beat = xml->getStringAttribute("mode") == "BEAT";
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        history.clear();
+    for (int s = 1; s < Engine::NSET; ++s)
+        for (int c = 0; c < NCH; ++c) {
+            const auto name = "set" + juce::String(s) + "loop" + juce::String(c + 1);
+            const Loop lp = loopFromString(xml->getStringAttribute(name));
+            xml->removeAttribute(name);
+            const juce::SpinLock::ScopedLockType lk(lock);
+            engine->loopOf(s, c) = lp;
+        }
     for (const char *a : {"cables", "loop1", "loop2", "loop3", "loop4", "outs", "midimap", "mode"})
         xml->removeAttribute(a);
     ownTempo = xml->getBoolAttribute("ownTempo", false);
