@@ -7,7 +7,9 @@ raises the version, renames "## Unreleased" to it, builds the downloads into the
 Discord post follow.
 
 ## Unreleased
-- UNDO and REDO in the top bar, for loops, cables and presets (Ctrl/Cmd + Z, with Shift to go forward). [minor] <!-- no-announce -->
+
+## 2.1
+- UNDO and REDO in the top bar, for loops, cables and presets (Ctrl/Cmd + Z, with Shift to go forward). <!-- no-announce -->
 - In D4WN, BEAT shows the four loops as steps: each hit keeps its loudness and its own timing, and the cables play along. <!-- no-announce -->
 
 ## 2.0
