@@ -10,6 +10,7 @@
  * input with nothing patched into it takes its normal: TRIG n the looper n, WIRRWARR's clock its RATE. */
 #pragma once
 #include "Params.h"
+#include "../common/SwtdLead.h"
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -64,6 +65,11 @@ struct Loop {
     bool add(float p, float v);
 };
 
+/* a loop on a host's grid of sixteenths: the step a hit is shown on (one a hair early belongs to the step it aims at), the
+ * loudest hit on a step (0: none), 1..127 */
+int loopStep(float pos, int steps);
+int loopVel(const Loop &l, int step, int steps);
+
 struct Transport {
     bool playing = false;
     double ppq = 0.0;     /* in beats, at the block's first sample */
@@ -90,6 +96,16 @@ public:
     Loop loops[NCH];
     bool rec[NCH] = {};
 
+    /* A HOST LEADS (D4WN's BEAT, SWTD Link): it says with a note when a hit of a loop plays; its loudness and its place
+       between the steps come from here, and the cables see the loops as ever. The host's pattern 0 is the panel's loops,
+       1-15 are its own variations of them (more). beats: the note's place in the song. false: no hit there */
+    static constexpr int NSET = 16;
+    Loop more[NSET - 1][NCH];
+    Loop &loopOf(int set, int c) { return set == 0 ? loops[c] : more[set - 1][c]; }
+    bool led = false;
+    bool hostHit(int ch, int set, double beats, const float *par);
+    std::atomic<uint32_t> fired[NCH] = {};   /* the loops' hits so far (for the tests) */
+
     /* what the panel shows */
     std::atomic<float> envNow[NCH];
     std::atomic<float> loopPhase[NCH];       /* 0..1 (-1: stopped) */
@@ -97,6 +113,11 @@ public:
     std::atomic<uint32_t> loopFlash{0};      /* a bit per looper: a hit played since the panel last looked */
 
 private:
+    struct Due { float vel; };
+    swtd::LeadGrid grid;
+    swtd::LeadQueue<Due> due;
+    struct Now { double at; int ch; float vel; };
+    Now nows[64];
     float sr = 48000.0f, param[NPARAM] = {};
     float paramT[NPARAM] = {};   /* what the knobs ask for: param glides there, slice by slice (no click when a knob jumps) */
     void processSlice(float *Lo, float *Ro, int n, const Transport &t);

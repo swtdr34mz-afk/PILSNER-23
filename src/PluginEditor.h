@@ -32,16 +32,17 @@ public:
     std::function<void(float)> onSize;           /* A- / A+ */
     int gui = GUI_CLASSIC;                       /* (it wears the colours and the letters of the panel under it) */
     std::function<void(int)> onGui;
+    juce::String tipAt(juce::Point<int> pt) const;
 
 private:
-    enum { B_PREV, B_NEXT, B_PRESET, B_SAVE, B_SMALLER, B_BIGGER, B_SETUP, NB };
+    enum { B_PREV, B_NEXT, B_PRESET, B_SAVE, B_SMALLER, B_BIGGER, B_SETUP, B_UNDO, B_REDO, NB };
     juce::Rectangle<float> box(int b) const;
     void timerCallback() override;
     void presetMenu();
     void saveDialog();
     PilsnerProcessor &proc;
     juce::String shown;
-    int skinShown = -1;
+    int skinShown = -1, seenVersion = -1;
     std::unique_ptr<juce::AlertWindow> dialog;
 };
 } // namespace plui
@@ -53,6 +54,7 @@ public:
     ~PilsnerEditor() override;
     void paint(juce::Graphics &g) override { g.fillAll(juce::Colour(0xff0d0c0a)); }
     void resized() override;
+    bool keyPressed(const juce::KeyPress &k) override { return proc.history.key(k); }
     PanelBase &getPanel() { return *panel; }
     /* the classic or the new panel: put in, the window in its shape */
     void showGui(int gui);

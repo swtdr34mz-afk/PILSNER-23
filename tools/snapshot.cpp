@@ -4,12 +4,50 @@
  * the way: it plays, its state (knobs, cables, loops) is saved and loaded again, and nothing on the panel lies on top
  * of something else (the check lists every overlap; none: it passes).
  *   PilsnerShot out.png [scale] [preset] [panel: -1 classic; the new one in its colour: 0 dark green, 1 graphite, 2 mint, 3 white] [zoomed section, -1: none] */
+#include "../common/tools/link_test.h"
+#include "../common/tools/undo_test.h"
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+
+/* SWTD Link: led by a host = alone; UNDO | REDO */
+static int linkTest()
+{
+    auto make = [](int blk) -> std::unique_ptr<juce::AudioProcessor> {
+        auto p = std::make_unique<PilsnerProcessor>();
+        p->setPlayConfigDetails(0, p->getTotalNumOutputChannels(), 48000.0, blk);
+        p->prepareToPlay(48000.0, blk);
+        p->setCurrentProgram(0);
+        const float LEN[4] = {4, 2, 4, 1};
+        for (int c = 0; c < 4; ++c)
+            for (int i = 0; i < pl::NLEN; ++i)
+                if (pl::LEN_BEATS[i] == LEN[c]) p->param(pl::P_LP1_LEN + c)->setValueNotifyingHost((float)i / (float)(pl::NLEN - 1));
+        pl::Loop l[4];
+        /* (a hit exactly on beat 0 is not played by a loop that starts there: the tests' loops start on the next step) */
+        l[0].add(0.25f, 0.9f); l[0].add(1.0f, 0.8f); l[0].add(2.07f, 1.0f); l[0].add(3.0f, 0.7f); l[0].add(3.13f, 0.5f);
+        l[1].add(0.5f, 0.6f); l[1].add(1.6f, 0.9f);
+        l[2].add(1.5f, 0.9f); l[2].add(2.75f, 0.4f);
+        l[3].add(0.25f, 0.5f); l[3].add(0.5f, 0.9f); l[3].add(0.8f, 0.4f);
+        for (int c = 0; c < 4; ++c) p->setLoop(c, l[c]);
+        return p;
+    };
+    linktest::Machine m{make, [](juce::AudioProcessor &p, int i) { return (uint32_t)static_cast<PilsnerProcessor &>(p).firedNum(i); }, 4, "BEAT"};
+    int fails = linktest::run(m);
+    auto ap = make(512);
+    auto &p = static_cast<PilsnerProcessor &>(*ap);
+    auto on = [&](int s) { return pl::loopVel(p.loopCopy(1), s, 8) > 0; };
+    return fails + undotest::run(p.history, p, [&](int s) {
+        auto l = p.loopCopy(1); pl::Loop k;
+        const bool was = on(s);
+        for (int i = 0; i < l.n; ++i) if (pl::loopStep(l.pos[i], 8) != s) k.add(l.pos[i], l.vel[i]);
+        if (!was) k.add((float)s * 0.25f, 0.8f);
+        p.setLoop(1, k); }, on);
+}
 
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
+    if (std::getenv("LINKTEST") != nullptr)
+        return linkTest();
     juce::String out = argc > 1 ? argv[1] : "shot.png";
     float scale = argc > 2 ? (float)std::atof(argv[2]) : 1.0f;
     int preset = argc > 3 ? std::atoi(argv[3]) : 2;
