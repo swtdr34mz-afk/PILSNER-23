@@ -4,6 +4,8 @@
 #include "SwtdHelp.h"
 
 static const swtd::TipText kTips[] = {
+    { "BAR UNDO", u8"One step back: loops, cables and preset. Ctrl/Cmd + Z." },
+    { "BAR REDO", u8"And forward again. Ctrl/Cmd + Shift + Z, or Ctrl + Y." },
     { "BD TUNE", u8"Note." },
     { "BD PUNCH", u8"Pitch sweep." },
     { "PUNCH", u8"Pitch sweep." },

@@ -10,6 +10,8 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <atomic>
 #include "Engine.h"
+#include "SwtdLink.h"
+#include "../common/SwtdUndo.h"
 
 class PilsnerProcessor : public juce::AudioProcessor
 {
@@ -74,6 +76,14 @@ public:
        own output only there), the MIDI map (GM, or the old 36..39), DAWLESS (the loops play) or DAW (they stay quiet,
        the DAW plays the channels by notes) */
     std::atomic<bool> splitOuts{false}, gmMap{true}, dawMode{false};
+    std::atomic<bool> beat{false};           /* D4WN's BEAT leads: it says when, this machine adds loudness and timing (SWTD Link) */
+
+    /* UNDO | REDO: every change of the loops, the cables or the preset (message thread) */
+    swtd::History history;
+    void beforePatch(const char *what);      /* the loops and the cables */
+    void beforePreset();                     /* those and the knobs */
+    void setRec(int ch, bool on);
+    juce::uint32 firedNum(int c) const { return engine->fired[c].load(); }
     int noteOf(int c) const { return gmMap.load() ? pl::CH_GM[c] : pl::CH_NOTE[c]; }
     static BusesProperties buses();
 
@@ -115,7 +125,7 @@ private:
     std::atomic<int> patchVersion{1};
     int patchVersionEngine = 0;
     int nextColour = 0;
-    juce::MidiBuffer heldMidi;        /* (notes of a block in which the panel held the lock: played in the next) */
+    swtd::link::LateMidi heldMidi;    /* (notes of a block in which the panel held the lock: played in the next) */
     std::atomic<juce::uint32> clearMask{0};
 
     struct PadHit {
@@ -125,7 +135,13 @@ private:
     juce::AbstractFifo hitFifo{64};
     std::array<PadHit, 64> hits;
 
-    void handleMidi(const juce::MidiMessage &m);
+    void handleMidi(const juce::MidiMessage &m, double beats);
+    bool hostMessage(const juce::MidiMessage &m);
+    void writeLink(juce::XmlElement &xml) const;
+    float parNow[pl::NPARAM] = {};
+    struct Kept { pl::Patch patch; pl::Loop loops[pl::NCH]; int colour; };
+    Kept keep() const;
+    void putBack(const Kept &k);
     void applyPreset(const std::vector<float> &v, const pl::Patch &p, const pl::Loop *loops);
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     std::vector<float> valuesOf(int index) const;
