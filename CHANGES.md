@@ -8,7 +8,7 @@ Discord post follow.
 
 ## Unreleased
 - Windows: the open window needs less CPU while knobs move, by automation or MIDI. It looks the same as before. <!-- no-announce -->
-- While you drag the window's corner the panel is only stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
+- While you drag the window's corner one picture is stretched, and drawn sharp again the moment you stop. <!-- no-announce -->
 
 ## 2.0
 - The classic red panel is back, and it is the one you see when you open the plugin
