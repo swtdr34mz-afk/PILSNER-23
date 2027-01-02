@@ -93,8 +93,8 @@ void Bar::paint(juce::Graphics &g)
     g.drawText("SIZE", juce::Rectangle<float>(1410, 0, 66, (float)H), juce::Justification::centredRight);
     g.setColour(juce::Colour(nu ? 0xff89918c : 0xff8f8676));
     g.setFont(face(gui, 13.0f, false));
-    g.drawText(juce::String::fromUTF8(nu ? "click a section's name to zoom in  \xc2\xb7  drag from pin to pin to patch"
-                                         : "click a section's name to zoom in  \xc2\xb7  drag from an OUT to an IN to patch"), juce::Rectangle<float>(760, 0, 548, (float)H), juce::Justification::centredLeft);
+    g.drawFittedText(juce::String::fromUTF8(nu ? "click a section's name to zoom in  \xc2\xb7  drag from pin to pin to patch"
+                                         : "click a section's name to zoom in  \xc2\xb7  drag from an OUT to an IN to patch"), juce::Rectangle<float>(736, 0, 344, (float)H).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 }
 
 juce::String Bar::tipAt(juce::Point<int> pt) const

@@ -23,6 +23,13 @@ public:
     static constexpr int H = 46;
     explicit Bar(PilsnerProcessor &p) : proc(p)
     {
+        /* STEMS: every drum as its own WAV (common/SwtdStems.h) */
+        stems.paintFn = [this, old = swtd::stems::barLook([](float s) { return plclassic::font(s, true); }, 17.0f, 0xffeae2d2, 0xffffcf5c, 0xff0c0b0a, {0xff3a3732, 0xff272521}, {0xff4a4640, 0xff34312c}),
+                         fresh = swtd::stems::barLook([](float s) { return font(s, true); }, 17.0f, 0xffe6ebe7, 0xffa9dcb8, 0xff0c0b0a, {0xff343735, 0xff222423}, {0xff444846, 0xff2f3231})](auto &g, auto r, const auto &w, bool hot, bool down, bool over) {
+            (gui == GUI_NEW ? fresh : old)(g, r, w, hot, down, over);
+        };
+        stems.setBounds(1090, 7, 86, H - 14);
+        addAndMakeVisible(stems);
         timerCallback();
         startTimerHz(8);
     }
@@ -42,6 +49,7 @@ private:
     void presetMenu();
     void saveDialog();
     PilsnerProcessor &proc;
+    swtd::stems::Key stems{proc, proc};
     juce::String shown;
     int skinShown = -1, seenVersion = -1;
     std::unique_ptr<juce::AlertWindow> dialog;
