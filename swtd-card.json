@@ -1,0 +1,27 @@
+{
+  "swtdCard": 1,
+  "plugin": "PILSNER-23",
+  "shelf": "DRUM",
+  "kind": "drums",
+  "tile": {
+    "code": "PLS",
+    "name": "PILSNER-23",
+    "body": "#2a1416",
+    "accent": "#c2182b",
+    "steps": "#ff4a5e"
+  },
+  "pitch": "none",
+  "beat": true,
+  "tip": {
+    "roles": [
+      "drums",
+      "drone",
+      "weird"
+    ],
+    "genres": [
+      "weird",
+      "techno"
+    ],
+    "text": "PILSNER-23 for drums that turn into drones."
+  }
+}

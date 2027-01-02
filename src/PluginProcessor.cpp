@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PILSNER-23) */
+#include <numeric>
 #include "PluginProcessor.h"
 #include "SwtdGesture.h"
 #include "SwtdLink.h"
@@ -735,6 +736,32 @@ void PilsnerProcessor::setStateInformation(const void *data, int sizeInBytes)
     currentPreset = juce::jlimit(0, juce::jmax(0, getNumPrograms() - 1), pr);
     presetLoaded = valuesOf(currentPreset.load());
     presetLoaded[(size_t)P_TEMPO] = params[P_TEMPO]->getValue();
+}
+
+/* ---------------------------------------------------------------------------------------- the stems --- */
+swtd::stems::Job PilsnerProcessor::stemJob()
+{
+    swtd::stems::Job j;
+    j.product = "PILSNER-23";
+    j.bpm = bpmNow.load();
+    /* the loops drift against each other: until they all meet again, at most 32 bars */
+    int all = 1, longest = 1;
+    for (int c = 0; c < NCH; ++c) {
+        const int i = P_LP1_LEN + c, n = (int)std::lround(LEN_BEATS[juce::jlimit(0, NLEN - 1, (int)std::lround(params[i]->getValue() * (NLEN - 1)))]);
+        longest = juce::jmax(longest, n);
+        all = all / std::gcd(all, n) * n;
+    }
+    j.beats = all > 128 ? longest : all;
+    j.name = getProgramName(getCurrentProgram());
+    return j;
+}
+
+void PilsnerProcessor::stemSetup(juce::AudioProcessor &copy, bool split)
+{
+    auto &c = static_cast<PilsnerProcessor &>(copy);
+    c.beat = false;
+    c.dawMode = false;
+    c.splitOuts = split;
 }
 
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new PilsnerProcessor(); }
